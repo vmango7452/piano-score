@@ -1,0 +1,25 @@
+{
+  "name": "피아노 악보",
+  "short_name": "피아노 악보",
+  "description": "악보 보기, 가상/실제 피아노 마이크 음정 감지, AI 곡 검색·악보 생성, PDF/PNG 저장",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2C1F18",
+  "theme_color": "#2C1F18",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

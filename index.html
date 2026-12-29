@@ -1,0 +1,1768 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2C1F18">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>피아노 악보</title>
+<style>
+/*
+  Rosewood Upright Piano Music Desk — standalone Chrome edition
+  Supports BOTH Virtual Piano (touch keys) and Real Piano (live microphone pitch detection via getUserMedia).
+*/
+:root {
+  --wood: #2C1F18;
+  --wood-deep: #1E140F;
+  --wood-lit: #3D2B21;
+  --brass: #C89B4B;
+  --brass-bright: #E4BD6B;
+  --felt: #8A2424;
+  --paper: #FBF7EE;
+  --paper-edge: #E5DAC4;
+  --ink: #221B15;
+  --ink-soft: #6B5D4D;
+  --accent: #B8862E;
+  --accent-bg: rgba(200, 155, 75, 0.18);
+  --danger: #B33A3A;
+  --ok: #2D6F4E;
+  --ok-bg: rgba(45, 111, 78, 0.18);
+  --on-wood: #F5EFE4;
+  --on-wood-soft: #BFAEA0;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wood: #17110E;
+    --wood-deep: #0E0A08;
+    --wood-lit: #261C17;
+    --brass: #D4AA5B;
+    --brass-bright: #EBC67A;
+    --felt: #741C1C;
+    --paper: #ECE4D4;
+    --paper-edge: #CBBFA8;
+    --ink: #1D1712;
+    --ink-soft: #5D5042;
+    --on-wood: #F3ECE0;
+    --on-wood-soft: #A89687;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--wood);
+  color: var(--on-wood);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding-top: var(--safe-t);
+  background:
+    radial-gradient(ellipse 120% 45% at 50% 0%, rgba(200, 155, 75, 0.14), transparent 65%),
+    linear-gradient(180deg, var(--wood-lit) 0%, var(--wood) 45%, var(--wood-deep) 100%);
+}
+
+/* Header */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 6px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: Georgia, "Noto Serif KR", serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--on-wood);
+  white-space: nowrap;
+}
+
+.brand .song-mini {
+  font-size: 12px;
+  color: var(--on-wood-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 240, 214, 0.18);
+  background: rgba(255, 240, 214, 0.08);
+  color: var(--on-wood);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.icon-btn.primary {
+  background: var(--brass);
+  border-color: var(--brass-bright);
+  color: #1C130C;
+}
+
+/* Virtual vs Real Piano Switch */
+.playmode-bar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+.pm-btn {
+  flex: 1 1 0;
+  min-height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 240, 214, 0.18);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--on-wood-soft);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.pm-btn.active {
+  background: var(--brass);
+  border-color: var(--brass-bright);
+  color: #1C130C;
+}
+
+/* Tabs */
+.mode-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 8px;
+}
+
+.mode-tab {
+  flex: 1 1 0;
+  min-height: 38px;
+  border: 1px solid rgba(255, 240, 214, 0.14);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--on-wood-soft);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-tab.active {
+  background: rgba(200, 155, 75, 0.22);
+  border-color: var(--brass);
+  color: var(--on-wood);
+}
+
+/* Stage */
+.main-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 8px;
+  overflow: hidden;
+}
+
+.panel { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.panel.active { display: flex; }
+
+.desk {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px 12px 4px 4px;
+  border: 1px solid var(--paper-edge);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  overflow: hidden;
+}
+
+.sheet-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  border-bottom: 1px solid rgba(107, 93, 77, 0.18);
+}
+
+.sheet-title-wrap { min-width: 0; }
+
+.sheet-title {
+  margin: 0;
+  font-family: Georgia, "Noto Serif KR", serif;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-meta { font-size: 11px; color: var(--ink-soft); margin-top: 1px; }
+.sheet-memo { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 2px; }
+
+.sheet-badge {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(184, 134, 46, 0.14);
+  border: 1px solid rgba(184, 134, 46, 0.45);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 8px 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet-svg-wrap svg { width: 100%; height: auto; display: block; }
+
+.uploaded-wrap { display: none; flex-direction: column; align-items: center; gap: 8px; }
+.uploaded-wrap.active { display: flex; }
+.uploaded-wrap img { width: 100%; max-width: 820px; border-radius: 6px; border: 1px solid var(--paper-edge); }
+
+.practice-banner {
+  flex: 0 0 auto;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(200, 155, 75, 0.2);
+  border-top: 1px solid rgba(184, 134, 46, 0.35);
+  font-size: 12px;
+  font-weight: 600;
+}
+.practice-banner.active { display: flex; }
+.practice-target {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--wood);
+  color: var(--brass-bright);
+}
+
+/* Controls */
+.controls-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px 4px;
+  overflow-x: auto;
+}
+
+.ctrl-btn {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 240, 214, 0.16);
+  background: rgba(255, 240, 214, 0.08);
+  color: var(--on-wood);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ctrl-btn.on { background: var(--brass); border-color: var(--brass-bright); color: #1C130C; }
+
+.bpm-ctrl {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  height: 38px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 240, 214, 0.12);
+}
+
+.bpm-ctrl span {
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--brass-bright);
+  min-width: 50px;
+}
+
+.bpm-ctrl input[type="range"] { width: 68px; accent-color: var(--brass); }
+
+/* Library & AI */
+.card-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  border: 1px solid var(--paper-edge);
+  overflow: hidden;
+}
+
+.lib-top {
+  flex: 0 0 auto;
+  padding: 12px 12px 8px;
+  border-bottom: 1px solid rgba(107, 93, 77, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(184, 134, 46, 0.13);
+  border: 1px solid rgba(184, 134, 46, 0.35);
+}
+
+.ai-box-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; }
+
+.ai-cfg-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(44, 31, 24, 0.25);
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-row { display: flex; gap: 6px; }
+
+.ai-go-btn {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--wood);
+  background: var(--wood);
+  color: var(--brass-bright);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ai-go-btn:disabled { opacity: 0.55; }
+
+.ai-level-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--ink-soft); }
+.ai-level-row label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); margin-right: 8px; }
+
+.field {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--paper-edge);
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+
+.chip {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--paper-edge);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.active { background: var(--wood); border-color: var(--wood); color: var(--brass-bright); }
+
+.song-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+
+.song-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(107, 93, 77, 0.22);
+  background: rgba(255, 255, 255, 0.7);
+}
+.song-item.current { border-color: var(--accent); background: var(--accent-bg); }
+.song-item-title { font-family: Georgia, serif; font-size: 15px; font-weight: 700; color: var(--ink); }
+.song-item-sub { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+
+.mini-del {
+  min-width: 36px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(179, 58, 58, 0.35);
+  background: rgba(179, 58, 58, 0.08);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Composer */
+.composer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.form-label.full { grid-column: 1 / -1; }
+.note-area { width: 100%; min-height: 78px; padding: 10px; border-radius: 9px; border: 1px solid var(--paper-edge); font-family: ui-monospace, monospace; font-size: 13px; color: var(--ink); background: #fff; }
+.note-pad { display: flex; flex-wrap: wrap; gap: 5px; }
+.pad-btn { min-width: 40px; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--paper-edge); background: #fff; color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.composer-preview { border: 1px solid var(--paper-edge); border-radius: 8px; background: #fff; padding: 6px; }
+.composer-preview svg { width: 100%; height: auto; display: block; }
+.action-row { display: flex; gap: 6px; }
+.solid-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--wood);
+  background: var(--wood);
+  color: var(--brass-bright);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.solid-btn.secondary { background: #fff; color: var(--ink); border-color: var(--paper-edge); }
+
+/* Bottom Dock: Virtual Keyboard OR Real Piano Mic Monitor */
+.keyboard-dock {
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 0 0 var(--safe-b);
+  background: var(--wood-deep);
+  border-top: 3px solid var(--brass);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.keybed-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px;
+  background: var(--felt);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  min-height: 28px;
+}
+
+.octave-group { display: flex; align-items: center; gap: 4px; }
+.oct-btn { min-width: 32px; height: 22px; border-radius: 5px; border: 1px solid rgba(255, 240, 214, 0.25); background: rgba(0, 0, 0, 0.25); color: #FBF4E8; font-size: 12px; font-weight: 700; cursor: pointer; }
+.range-label { font-family: ui-monospace, monospace; font-size: 11px; color: #F9E9C6; font-weight: 600; }
+
+.piano-wrap { position: relative; width: 100%; height: 152px; background: #14100E; touch-action: none; }
+.white-keys { display: flex; width: 100%; height: 100%; gap: 2px; padding: 0 2px 3px; }
+.w-key {
+  flex: 1 1 0; height: 100%;
+  background: linear-gradient(180deg, #F4EFE6 0%, #FFFFFF 70%, #EAE3D5 100%);
+  border: 1px solid #C8BDA9; border-top: none; border-radius: 0 0 7px 7px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 9px;
+  cursor: pointer; color: #5A4D3F; font-size: 11px; font-weight: 700;
+}
+.w-key.pressed { background: linear-gradient(180deg, #EAD9B4 0%, #F7E8C3 100%); transform: translateY(2px); }
+.w-key.target { background: linear-gradient(180deg, #FFE4A3 0%, #FFF2CF 100%); box-shadow: inset 0 0 0 2px var(--brass); }
+.w-key.wrong { background: linear-gradient(180deg, #F7C7C7 0%, #FDE3E3 100%); }
+.w-key .k-sub { font-family: ui-monospace, monospace; font-size: 9px; opacity: 0.7; }
+
+.b-key {
+  position: absolute; top: 0; height: 60%; z-index: 5;
+  background: linear-gradient(180deg, #2D2622 0%, #14100E 85%, #2B2420 100%);
+  border: 1px solid #090706; border-top: none; border-radius: 0 0 5px 5px;
+  cursor: pointer; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+  color: rgba(255, 244, 224, 0.6); font-size: 9px; font-weight: 600;
+}
+.b-key.pressed { background: linear-gradient(180deg, #4A3720 0%, #2B1F11 100%); transform: translateY(2px); }
+.b-key.target { background: linear-gradient(180deg, #C89B4B 0%, #7E5B1E 100%); color: #140E08; }
+.b-key.wrong { background: #8B2B2B; }
+
+/* Real Piano Mic Dock */
+.mic-dock {
+  display: none;
+  padding: 12px 14px calc(12px + var(--safe-b));
+  background: var(--wood-deep);
+  border-top: 3px solid var(--brass);
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mic-dock.active { display: flex; }
+.keyboard-dock.hidden { display: none; }
+
+.mic-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mic-stat {
+  background: rgba(255, 240, 214, 0.08);
+  border: 1px solid rgba(255, 240, 214, 0.14);
+  border-radius: 10px;
+  padding: 9px 12px;
+  text-align: center;
+}
+
+.mic-stat.match {
+  background: rgba(45, 111, 78, 0.34);
+  border-color: #4CB681;
+}
+
+.mic-stat.miss {
+  background: rgba(179, 58, 58, 0.28);
+  border-color: #DF6B6B;
+}
+
+.mic-stat-label { font-size: 11px; color: var(--on-wood-soft); }
+.mic-stat-val { font-family: Georgia, serif; font-size: 21px; font-weight: 700; color: var(--on-wood); margin-top: 2px; }
+.mic-stat-sub { font-family: ui-monospace, monospace; font-size: 11px; color: var(--brass-bright); margin-top: 1px; }
+
+.mic-meter-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mic-meter {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.mic-meter-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--brass) 0%, #57C48B 100%);
+  transition: width 0.06s linear;
+}
+
+.mic-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mic-toggle-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid var(--brass-bright);
+  background: var(--brass);
+  color: #1C130C;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mic-toggle-btn.listening {
+  background: var(--felt);
+  border-color: #D46A6A;
+  color: #FFFFFF;
+}
+
+.mic-feedback {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: var(--on-wood);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* Toast & Modal */
+.toast {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--safe-t) + 56px);
+  transform: translateX(-50%) translateY(-10px);
+  background: #1C130C;
+  color: #F7EFE2;
+  border: 1px solid var(--brass);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 90;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(12, 8, 6, 0.65);
+  display: none; align-items: center; justify-content: center; padding: 18px; z-index: 100;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: 100%; max-width: 380px; background: var(--paper); color: var(--ink);
+  border-radius: 14px; border: 1px solid var(--brass); padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.modal-box h3 { margin: 0; font-family: Georgia, serif; font-size: 17px; }
+.modal-box p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.45; }
+.export-note { font-size: 11.5px; color: var(--ink-soft); background: rgba(184, 134, 46, 0.12); padding: 8px 10px; border-radius: 8px; line-height: 1.45; }
+.hidden-input { display: none; }
+
+@media (min-width: 760px) {
+  .piano-wrap { height: 188px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>피아노 악보</h1>
+      <span class="song-mini" id="headerSong">작은 별</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnUpload" type="button">사진</button>
+      <button class="icon-btn primary" id="btnExportOpen" type="button">PDF/PNG</button>
+    </div>
+  </header>
+
+  <div class="playmode-bar" role="group" aria-label="연주 모드 선택">
+    <button class="pm-btn active" id="pmVirtual" type="button">가상 피아노 (터치)</button>
+    <button class="pm-btn" id="pmReal" type="button">실제 피아노 (마이크)</button>
+  </div>
+
+  <nav class="mode-tabs" aria-label="화면 전환">
+    <button class="mode-tab active" data-tab="play" type="button">연주</button>
+    <button class="mode-tab" data-tab="library" type="button">곡 찾기</button>
+    <button class="mode-tab" data-tab="compose" type="button">악보 만들기</button>
+  </nav>
+
+  <main class="main-stage">
+    <!-- PLAY -->
+    <section class="panel active" id="panel-play">
+      <div class="desk">
+        <div class="sheet-head">
+          <div class="sheet-title-wrap">
+            <h2 class="sheet-title" id="sheetTitle">작은 별</h2>
+            <div class="sheet-meta" id="sheetMeta">동요 · 4/4박자 · 다장조</div>
+            <div class="sheet-memo" id="sheetMemo" style="display:none;"></div>
+          </div>
+          <div class="sheet-badge" id="sheetProgress">1 / 42</div>
+        </div>
+        <div class="sheet-scroll" id="sheetScroll">
+          <div class="sheet-svg-wrap" id="sheetSvgWrap"></div>
+          <div class="uploaded-wrap" id="uploadedWrap">
+            <img id="uploadedImg" alt="불러온 악보 이미지">
+            <button class="solid-btn secondary" id="btnClearUpload" type="button" style="max-width:220px;min-height:38px;">내장 악보로 돌아가기</button>
+          </div>
+        </div>
+        <div class="practice-banner" id="practiceBanner">
+          <span id="practiceBannerTxt">따라치기: 표시된 음을 쳐 보세요</span>
+          <span class="practice-target" id="practiceTarget">도4</span>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <button class="ctrl-btn on" id="btnPlay" type="button">재생</button>
+        <button class="ctrl-btn" id="btnReset" type="button">처음</button>
+        <button class="ctrl-btn" id="btnPractice" type="button">따라치기</button>
+        <button class="ctrl-btn on" id="btnSolfege" type="button">계이름</button>
+        <div class="bpm-ctrl">
+          <span id="bpmText">100 BPM</span>
+          <input id="bpmRange" type="range" min="55" max="165" value="100">
+        </div>
+      </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="panel" id="panel-library">
+      <div class="card-sheet">
+        <div class="lib-top">
+          <div class="ai-box">
+            <div class="ai-box-head">
+              <span>AI로 곡 찾아서 악보 추가</span>
+              <button class="ai-cfg-btn" id="btnAiConfig" type="button">AI 설정</button>
+            </div>
+            <div class="ai-row">
+              <input class="field" id="aiQuery" type="text" placeholder="예: 아리랑, 징글벨, 캐논 변주곡">
+              <button class="ai-go-btn" id="btnAiGen" type="button">악보 생성</button>
+            </div>
+            <div class="ai-level-row">
+              <div>
+                <label><input type="radio" name="aiLevel" value="easy" checked> 쉬움</label>
+                <label><input type="radio" name="aiLevel" value="normal"> 보통</label>
+              </div>
+              <span id="aiStatusTxt">키 미등록</span>
+            </div>
+          </div>
+          <input class="field" id="searchInput" type="search" placeholder="추가된 곡·기본 곡 검색">
+          <div class="chip-row" id="catChips">
+            <button class="chip active" data-cat="all" type="button">전체</button>
+            <button class="chip" data-cat="AI 악보" type="button">AI 악보</button>
+            <button class="chip" data-cat="동요" type="button">동요</button>
+            <button class="chip" data-cat="클래식" type="button">클래식</button>
+            <button class="chip" data-cat="내 악보" type="button">내 악보</button>
+          </div>
+        </div>
+        <div class="song-list" id="songList"></div>
+      </div>
+    </section>
+
+    <!-- COMPOSE -->
+    <section class="panel" id="panel-compose">
+      <div class="card-sheet">
+        <div class="composer-scroll">
+          <div class="form-grid">
+            <label class="form-label">곡 제목
+              <input class="field" id="compTitle" type="text" placeholder="예: 내가 만든 멜로디">
+            </label>
+            <label class="form-label">박자
+              <select class="field" id="compMeter">
+                <option value="4">4/4박자</option>
+                <option value="3">3/4박자</option>
+              </select>
+            </label>
+            <label class="form-label full">음표 입력 (예: C4 D4 E4 F4 G4(2) R)
+              <textarea class="note-area" id="compNotes" spellcheck="false">C4 D4 E4 F4 G4(2) G4(2) A4 A4 G4(2)</textarea>
+            </label>
+          </div>
+          <div class="note-pad" id="notePad">
+            <button class="pad-btn" data-ins="C4" type="button">도4</button>
+            <button class="pad-btn" data-ins="D4" type="button">레4</button>
+            <button class="pad-btn" data-ins="E4" type="button">미4</button>
+            <button class="pad-btn" data-ins="F4" type="button">파4</button>
+            <button class="pad-btn" data-ins="G4" type="button">솔4</button>
+            <button class="pad-btn" data-ins="A4" type="button">라4</button>
+            <button class="pad-btn" data-ins="B4" type="button">시4</button>
+            <button class="pad-btn" data-ins="C5" type="button">도5</button>
+            <button class="pad-btn" data-ins="D5" type="button">레5</button>
+            <button class="pad-btn" data-ins="E5" type="button">미5</button>
+            <button class="pad-btn" data-ins="R" type="button">쉼표</button>
+            <button class="pad-btn" data-ins="(2)" type="button">2박</button>
+            <button class="pad-btn" data-ins="(0.5)" type="button">반박</button>
+          </div>
+          <div class="composer-preview" id="compPreview"></div>
+          <div class="action-row">
+            <button class="solid-btn" id="btnSaveCustom" type="button">저장하고 연주하기</button>
+            <button class="solid-btn secondary" id="btnCompExport" type="button">PDF/PNG</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Virtual Piano Dock -->
+  <footer class="keyboard-dock" id="virtualDock">
+    <div class="keybed-strip">
+      <div class="octave-group">
+        <button class="oct-btn" id="octDown" type="button">−</button>
+        <span class="range-label" id="rangeLabel">C4 – E5</span>
+        <button class="oct-btn" id="octUp" type="button">+</button>
+      </div>
+      <span class="range-label" id="lastNoteLabel">건반을 눌러 소리를 확인해 보세요</span>
+    </div>
+    <div class="piano-wrap" id="pianoWrap"></div>
+  </footer>
+
+  <!-- Real Piano Microphone Dock -->
+  <footer class="mic-dock" id="realDock">
+    <div class="mic-cards">
+      <div class="mic-stat" id="targetCard">
+        <div class="mic-stat-label">악보의 다음 음</div>
+        <div class="mic-stat-val" id="micTargetNote">도4</div>
+        <div class="mic-stat-sub" id="micTargetFreq">C4 · 262 Hz</div>
+      </div>
+      <div class="mic-stat" id="detectedCard">
+        <div class="mic-stat-label">마이크에 들린 음</div>
+        <div class="mic-stat-val" id="micDetectedNote">—</div>
+        <div class="mic-stat-sub" id="micDetectedFreq">대기 중</div>
+      </div>
+    </div>
+    <div class="mic-meter-wrap">
+      <span class="range-label">입력</span>
+      <div class="mic-meter"><div class="mic-meter-fill" id="micMeterFill"></div></div>
+      <span class="range-label">감도</span>
+      <input id="micThresh" type="range" min="1" max="12" value="3" style="width:68px;accent-color:var(--brass);" aria-label="마이크 감도">
+    </div>
+    <div class="mic-controls">
+      <button class="mic-toggle-btn" id="btnMicToggle" type="button">마이크 켜기</button>
+      <div class="mic-feedback" id="micFeedback">Chrome에서 열고 마이크를 켜면 실제 피아노 음정을 듣고 악보와 맞는지 확인해 줘요.</div>
+    </div>
+  </footer>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" class="hidden-input">
+<div class="toast" id="toast"></div>
+
+<!-- Export Modal -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal-box">
+    <h3>악보 파일로 저장</h3>
+    <p id="exportDesc">현재 악보를 PNG 또는 PDF 파일로 저장해요.</p>
+    <button class="solid-btn" id="btnDownloadPdf" type="button">PDF 파일 저장 (.pdf)</button>
+    <button class="solid-btn secondary" id="btnDownloadPng" type="button">이미지 파일 저장 (.png)</button>
+    <button class="solid-btn secondary" id="btnCloseExport" type="button" style="border-color:transparent;background:transparent;color:var(--ink-soft);">닫기</button>
+  </div>
+</div>
+
+<!-- AI Config Modal -->
+<div class="modal-backdrop" id="aiModal">
+  <div class="modal-box">
+    <h3>AI 악보 생성 설정</h3>
+    <p>본인의 AI API 키는 이 기기의 브라우저(localStorage)에만 저장돼요.</p>
+    <label class="form-label">AI 제공자
+      <select class="field" id="aiProvider">
+        <option value="gemini">Google Gemini (권장)</option>
+        <option value="openai">OpenAI (ChatGPT)</option>
+        <option value="anthropic">Anthropic Claude</option>
+      </select>
+    </label>
+    <label class="form-label">모델명
+      <input class="field" id="aiModel" type="text" placeholder="gemini-3.5-flash-lite">
+    </label>
+    <label class="form-label">API 키
+      <input class="field" id="aiApiKey" type="password" placeholder="API 키 입력" autocomplete="off">
+    </label>
+    <div class="action-row">
+      <button class="solid-btn" id="btnSaveAi" type="button">저장</button>
+      <button class="solid-btn secondary" id="btnCloseAi" type="button">닫기</button>
+    </div>
+    <div class="export-note">반드시 파일을 내려받아 Chrome 브라우저로 열어야 마이크 감지와 AI 검색이 모두 정상 작동해요.</div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const SOLFEGE_KO = { C: "도", D: "레", E: "미", F: "파", G: "솔", A: "라", B: "시" };
+  const MIDI_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const MIDI_KO = ["도", "도♯", "레", "레♯", "미", "파", "파♯", "솔", "솔♯", "라", "라♯", "시"];
+  const LETTER_INDEX = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+  const SEMITONE_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const DEFAULT_MODELS = {
+    gemini: "gemini-3.5-flash-lite",
+    openai: "gpt-4o-mini",
+    anthropic: "claude-3-5-haiku-latest"
+  };
+
+  const BUILTIN_SONGS = [
+    { id: "twinkle", title: "작은 별", composer: "프랑스 민요", category: "동요", meter: 4, bpm: 100, keyLabel: "다장조",
+      notes: "C4 C4 G4 G4 A4 A4 G4(2) F4 F4 E4 E4 D4 D4 C4(2) G4 G4 F4 F4 E4 E4 D4(2) G4 G4 F4 F4 E4 E4 D4(2) C4 C4 G4 G4 A4 A4 G4(2) F4 F4 E4 E4 D4 D4 C4(2)" },
+    { id: "schoolbell", title: "학교종", composer: "김메리", category: "동요", meter: 4, bpm: 108, keyLabel: "다장조",
+      notes: "G4 G4 A4 A4 G4 G4 E4(2) G4 G4 E4 E4 D4(3) R G4 G4 A4 A4 G4 G4 E4(2) G4 E4 D4 E4 C4(3) R" },
+    { id: "airplane", title: "비행기", composer: "미국 민요", category: "동요", meter: 4, bpm: 108, keyLabel: "다장조",
+      notes: "E4 D4 C4 D4 E4 E4 E4(2) D4 D4 D4(2) E4 G4 G4(2) E4 D4 C4 D4 E4 E4 E4(2) D4 D4 E4 D4 C4(3) R" },
+    { id: "butterfly", title: "나비야", composer: "독일 민요", category: "동요", meter: 4, bpm: 108, keyLabel: "다장조",
+      notes: "G4 E4 E4(2) F4 D4 D4(2) C4 D4 E4 F4 G4 G4 G4(2) G4 E4 E4 E4 F4 D4 D4(2) C4 E4 G4 G4 E4 E4 E4(2)" },
+    { id: "odetojoy", title: "환희의 송가", composer: "베토벤", category: "클래식", meter: 4, bpm: 112, keyLabel: "다장조",
+      notes: "E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4(1.5) D4(0.5) D4(2) E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4(1.5) C4(0.5) C4(2)" },
+    { id: "birthday", title: "생일 축하합니다", composer: "전래곡", category: "동요", meter: 3, bpm: 104, keyLabel: "바장조",
+      notes: "C4(0.5) C4(0.5) D4 C4 F4 E4(2) C4(0.5) C4(0.5) D4 C4 G4 F4(2) C4(0.5) C4(0.5) C5 A4 F4 E4 D4(2) Bb4(0.5) Bb4(0.5) A4 F4 G4 F4(2)" },
+    { id: "furelise", title: "엘리제를 위하여 (도입부)", composer: "베토벤", category: "클래식", meter: 3, bpm: 116, keyLabel: "가단조",
+      notes: "E5(0.5) D#5(0.5) E5(0.5) D#5(0.5) E5(0.5) B4(0.5) D5(0.5) C5(0.5) A4(1) R(0.5) C4(0.5) E4(0.5) A4(0.5) B4(1) R(0.5) E4(0.5) G#4(0.5) B4(0.5) C5(1) R(0.5) E4(0.5) E5(0.5) D#5(0.5) E5(0.5) D#5(0.5) E5(0.5) B4(0.5) D5(0.5) C5(0.5) A4(1.5)" }
+  ];
+
+  // State
+  let playMode = "virtual"; // "virtual" | "real"
+  let customIds = [];
+  let aiIds = [];
+  let songs = [];
+  let currentSong = BUILTIN_SONGS[0];
+  let parsedNotes = [];
+  let activeIndex = 0;
+  let isPlaying = false;
+  let playTimer = null;
+  let practiceMode = false;
+  let showSolfege = true;
+  let bpm = 100;
+  let octaveShift = 0;
+  let currentCat = "all";
+  let uploadedDataUrl = null;
+  let audioCtx = null;
+  let exportSourceSong = null;
+
+  // Mic / Pitch state
+  let micStream = null;
+  let micAudioCtx = null;
+  let micAnalyser = null;
+  let micBuf = null;
+  let micRaf = null;
+  let isListening = false;
+  let stableMidi = null;
+  let stableFrames = 0;
+  let lastMatchTime = 0;
+  let sawDipSinceMatch = true;
+  let lastMatchedMidi = null;
+
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const lsRem = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function freqToMidi(f) { return Math.round(69 + 12 * Math.log2(f / 440)); }
+  function midiToKo(m) {
+    const oct = Math.floor(m / 12) - 1;
+    return MIDI_KO[((m % 12) + 12) % 12] + oct;
+  }
+  function midiToEng(m) {
+    const oct = Math.floor(m / 12) - 1;
+    return MIDI_NAMES[((m % 12) + 12) % 12] + oct;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(window.__tTimer);
+    window.__tTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function getAiCfg() {
+    try {
+      const raw = lsGet("piano_ai_cfg");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { provider: "gemini", model: DEFAULT_MODELS.gemini, api_key: "" };
+  }
+
+  function updateAiStatus() {
+    const cfg = getAiCfg();
+    const el = document.getElementById("aiStatusTxt");
+    if (cfg.api_key) {
+      const nm = cfg.provider === "gemini" ? "Gemini" : cfg.provider === "openai" ? "OpenAI" : "Claude";
+      el.textContent = `${nm} 연결됨`;
+      el.style.color = "var(--ok)";
+    } else {
+      el.textContent = "키 미등록";
+      el.style.color = "var(--ink-soft)";
+    }
+  }
+
+  function rebuildSongs() {
+    const arr = BUILTIN_SONGS.slice();
+    aiIds.forEach(id => {
+      try { const r = lsGet("piano_song_" + id); if (r) arr.push(JSON.parse(r)); } catch (e) {}
+    });
+    customIds.forEach(id => {
+      try { const r = lsGet("piano_song_" + id); if (r) arr.push(JSON.parse(r)); } catch (e) {}
+    });
+    songs = arr;
+  }
+
+  function loadPersisted() {
+    try { customIds = JSON.parse(lsGet("piano_custom_ids") || "[]"); } catch (e) { customIds = []; }
+    try { aiIds = JSON.parse(lsGet("piano_ai_ids") || "[]"); } catch (e) { aiIds = []; }
+    rebuildSongs();
+    updateAiStatus();
+    if (lsGet("piano_show_solfege") === "0") showSolfege = false;
+    const saved = songs.find(s => s.id === lsGet("piano_last_song"));
+    if (saved) currentSong = saved;
+    bpm = parseInt(lsGet("piano_bpm"), 10) || currentSong.bpm || 100;
+  }
+
+  function parseNoteString(str) {
+    const tokens = String(str || "").replace(/\|/g, " ").replace(/,/g, " ").trim().split(/\s+/).filter(Boolean);
+    const out = [];
+    for (const tok of tokens) {
+      const m = tok.match(/^([A-Ga-gR])([#b]?)(\d?)(?:\((\d*\.?\d+)\))?$/);
+      if (!m) continue;
+      const letter = m[1].toUpperCase();
+      const acc = m[2] || "";
+      const dur = m[4] ? Math.max(0.25, Math.min(4, parseFloat(m[4]))) : 1;
+      if (letter === "R") { out.push({ rest: true, dur, label: "쉼" }); continue; }
+      const oct = m[3] ? parseInt(m[3], 10) : 4;
+      const midi = (oct + 1) * 12 + SEMITONE_BASE[letter] + (acc === "#" ? 1 : acc === "b" ? -1 : 0);
+      const diatonic = (oct - 4) * 7 + LETTER_INDEX[letter];
+      out.push({ rest: false, letter, acc, oct, midi, diatonic, dur, label: SOLFEGE_KO[letter] + (acc === "#" ? "♯" : acc === "b" ? "♭" : "") + oct, eng: letter + acc + oct });
+    }
+    return out;
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function playTone(midi, durSec = 0.65) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = midiToFreq(midi);
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.24, now + 0.012);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.3, durSec));
+    master.connect(ctx.destination);
+    const o1 = ctx.createOscillator(); o1.type = "triangle"; o1.frequency.value = freq;
+    const o2 = ctx.createOscillator(); o2.type = "sine"; o2.frequency.value = freq * 2;
+    const g2 = ctx.createGain(); g2.gain.value = 0.2;
+    o1.connect(master); o2.connect(g2).connect(master);
+    o1.start(now); o2.start(now);
+    o1.stop(now + durSec + 0.05); o2.stop(now + durSec + 0.05);
+  }
+
+  function escapeXml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function renderScoreSvg(notes, opts = {}) {
+    const meter = opts.meter || 4;
+    const solfege = opts.showSolfege !== false;
+    const highlightIdx = typeof opts.highlightIdx === "number" ? opts.highlightIdx : -1;
+    const printable = !!opts.printable;
+    const width = opts.width || (printable ? 1000 : 380);
+    const padX = printable ? 54 : 14;
+    const clefW = printable ? 48 : 30;
+    const usableW = width - padX * 2 - clefW;
+    const S = printable ? 14 : 9.5;
+    const halfS = S / 2;
+    const rowH = printable ? 156 : 112;
+    const topPad = printable ? 130 : 28;
+    const notesPerRow = opts.notesPerRow || (printable ? 16 : 8);
+
+    const rows = [];
+    for (let i = 0; i < Math.max(1, notes.length); i += notesPerRow) rows.push(notes.slice(i, i + notesPerRow));
+    const height = topPad + rows.length * rowH + (printable ? 70 : 12);
+    const ink = "#221B15", soft = "#6B5D4D", lineColor = printable ? "#3C3228" : "#5B4E40", hi = "#C88A24";
+
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">`;
+    svg += `<rect x="0" y="0" width="${width}" height="${height}" fill="${printable ? "#FFFFFF" : "transparent"}"/>`;
+    if (printable) {
+      svg += `<text x="${width/2}" y="58" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" fill="${ink}">${escapeXml(opts.title||"피아노 악보")}</text>`;
+      svg += `<text x="${width/2}" y="88" text-anchor="middle" font-family="sans-serif" font-size="16" fill="${soft}">${escapeXml(opts.meta||"")}</text>`;
+    }
+
+    let globalIdx = 0, beatAccum = 0;
+    rows.forEach((row, r) => {
+      const staffTop = topPad + r * rowH + (printable ? 26 : 16);
+      for (let l = 0; l < 5; l++) svg += `<line x1="${padX}" y1="${staffTop + l*S}" x2="${width - padX}" y2="${staffTop + l*S}" stroke="${lineColor}" stroke-width="${printable?1.4:1}"/>`;
+      svg += `<line x1="${padX}" y1="${staffTop}" x2="${padX}" y2="${staffTop + 4*S}" stroke="${ink}" stroke-width="${printable?2:1.4}"/>`;
+      svg += `<text x="${padX + (printable?6:2)}" y="${staffTop + S*3.7}" font-family="Georgia,serif" font-size="${printable?58:39}" fill="${ink}">𝄞</text>`;
+      if (r === 0) {
+        svg += `<text x="${padX + (printable?36:22)}" y="${staffTop + S*1.9}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?18:12}" font-weight="700" fill="${ink}">${meter}</text>`;
+        svg += `<text x="${padX + (printable?36:22)}" y="${staffTop + S*3.9}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?18:12}" font-weight="700" fill="${ink}">4</text>`;
+      }
+      const stepW = usableW / Math.max(1, row.length);
+      row.forEach((n, j) => {
+        const idx = globalIdx++;
+        const x = padX + clefW + (j + 0.5) * stepW + (r === 0 ? (printable ? 10 : 6) : 0);
+        const isHi = !printable && idx === highlightIdx;
+        const fillCol = isHi ? hi : ink;
+        if (isHi) svg += `<rect x="${x - stepW*0.42}" y="${staffTop - S*1.6}" width="${stepW*0.84}" height="${S*7.6}" rx="6" fill="rgba(200,155,75,0.24)"/>`;
+        if (n.rest) {
+          svg += `<text x="${x}" y="${staffTop + S*2.55}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?24:16}" fill="${fillCol}">𝄽</text>`;
+        } else {
+          const y = staffTop + (10 - n.diatonic) * halfS;
+          if (n.diatonic <= 0) for (let k = 0; k >= n.diatonic; k -= 2) svg += `<line x1="${x-S*0.95}" y1="${staffTop+(10-k)*halfS}" x2="${x+S*0.95}" y2="${staffTop+(10-k)*halfS}" stroke="${lineColor}" stroke-width="${printable?1.4:1}"/>`;
+          if (n.diatonic >= 12) for (let k = 12; k <= n.diatonic; k += 2) svg += `<line x1="${x-S*0.95}" y1="${staffTop+(10-k)*halfS}" x2="${x+S*0.95}" y2="${staffTop+(10-k)*halfS}" stroke="${lineColor}" stroke-width="${printable?1.4:1}"/>`;
+          if (n.acc) svg += `<text x="${x-S*1.05}" y="${y+S*0.36}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?19:13}" fill="${fillCol}">${n.acc==="#"?"♯":"♭"}</text>`;
+          const rx = S*0.62, ry = S*0.45, hollow = n.dur >= 2;
+          svg += `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-18 ${x} ${y})" fill="${hollow?(printable?"#FFFFFF":"#FBF7EE"):fillCol}" stroke="${fillCol}" stroke-width="${printable?2:1.5}"/>`;
+          if (n.dur < 4) {
+            const down = n.diatonic >= 6, sx = down ? x - rx*0.85 : x + rx*0.85, sy2 = down ? y + S*3.1 : y - S*3.1;
+            svg += `<line x1="${sx}" y1="${y}" x2="${sx}" y2="${sy2}" stroke="${fillCol}" stroke-width="${printable?1.8:1.3}"/>`;
+            if (n.dur <= 0.5) {
+              const fp = down ? `M ${sx} ${sy2} Q ${sx+S*0.9} ${sy2-S*0.7} ${sx+S*0.5} ${sy2-S*1.7}` : `M ${sx} ${sy2} Q ${sx+S*0.9} ${sy2+S*0.7} ${sx+S*0.55} ${sy2+S*1.7}`;
+              svg += `<path d="${fp}" fill="none" stroke="${fillCol}" stroke-width="${printable?2:1.4}" stroke-linecap="round"/>`;
+            }
+          }
+          if (n.dur === 1.5 || n.dur === 3) svg += `<circle cx="${x+rx*1.45}" cy="${y-S*0.12}" r="${printable?2.6:1.8}" fill="${fillCol}"/>`;
+        }
+        if (solfege) svg += `<text x="${x}" y="${staffTop + S*6.5}" text-anchor="middle" font-family="sans-serif" font-size="${printable?13:9.5}" font-weight="${isHi?"700":"500"}" fill="${isHi?hi:soft}">${escapeXml(n.label)}</text>`;
+        beatAccum += n.dur;
+        if (beatAccum >= meter - 0.001) {
+          beatAccum = Math.max(0, beatAccum - meter);
+          if (j < row.length - 1) svg += `<line x1="${x+stepW*0.5}" y1="${staffTop}" x2="${x+stepW*0.5}" y2="${staffTop+4*S}" stroke="${lineColor}" stroke-width="${printable?1.4:1}"/>`;
+        }
+      });
+      svg += `<line x1="${width-padX}" y1="${staffTop}" x2="${width-padX}" y2="${staffTop+4*S}" stroke="${ink}" stroke-width="${r===rows.length-1?(printable?4:2.6):(printable?1.4:1)}"/>`;
+    });
+    svg += `</svg>`;
+    return svg;
+  }
+
+  function advanceToNextPlayable() {
+    while (activeIndex < parsedNotes.length && parsedNotes[activeIndex].rest) activeIndex++;
+  }
+
+  function renderDesk() {
+    document.getElementById("headerSong").textContent = currentSong.title;
+    document.getElementById("sheetTitle").textContent = currentSong.title;
+    document.getElementById("sheetMeta").textContent = `${currentSong.category} · ${currentSong.meter}/4박자 · ${currentSong.keyLabel || "다장조"} · ${currentSong.composer || ""}`.replace(/ · $/, "");
+    const memoEl = document.getElementById("sheetMemo");
+    if (currentSong.memo) { memoEl.textContent = currentSong.memo; memoEl.style.display = "block"; }
+    else memoEl.style.display = "none";
+
+    document.getElementById("sheetProgress").textContent = parsedNotes.length ? `${Math.min(activeIndex + 1, parsedNotes.length)} / ${parsedNotes.length}` : "0 / 0";
+    const svgWrap = document.getElementById("sheetSvgWrap");
+    const upWrap = document.getElementById("uploadedWrap");
+    if (uploadedDataUrl) {
+      svgWrap.style.display = "none"; upWrap.classList.add("active");
+      document.getElementById("uploadedImg").src = uploadedDataUrl;
+    } else {
+      svgWrap.style.display = "block"; upWrap.classList.remove("active");
+      const wide = window.innerWidth >= 700;
+      svgWrap.innerHTML = renderScoreSvg(parsedNotes, { meter: currentSong.meter || 4, showSolfege, highlightIdx: activeIndex, width: wide ? 760 : 380, notesPerRow: wide ? 14 : 8 });
+    }
+
+    updatePracticeUI();
+    updateTargetKeyHighlight();
+    updateMicTargetDisplay();
+  }
+
+  function updatePracticeUI() {
+    const banner = document.getElementById("practiceBanner");
+    const target = document.getElementById("practiceTarget");
+    const txt = document.getElementById("practiceBannerTxt");
+    if ((practiceMode || playMode === "real") && !uploadedDataUrl && parsedNotes.length) {
+      banner.classList.add("active");
+      advanceToNextPlayable();
+      txt.textContent = playMode === "real" ? "실제 피아노 마이크 확인 중" : "따라치기: 표시된 건반을 눌러 보세요";
+      target.textContent = activeIndex < parsedNotes.length ? parsedNotes[activeIndex].label : "완주!";
+    } else {
+      banner.classList.remove("active");
+    }
+  }
+
+  function updateMicTargetDisplay() {
+    const noteEl = document.getElementById("micTargetNote");
+    const freqEl = document.getElementById("micTargetFreq");
+    if (activeIndex < parsedNotes.length) {
+      const n = parsedNotes[activeIndex];
+      if (!n.rest) {
+        noteEl.textContent = n.label;
+        freqEl.textContent = `${n.eng} · ${Math.round(midiToFreq(n.midi))} Hz`;
+        return;
+      }
+    }
+    noteEl.textContent = "완주!";
+    freqEl.textContent = "처음부터 다시 치세요";
+  }
+
+  // Play Mode Switch
+  function setPlayMode(mode) {
+    playMode = mode;
+    document.getElementById("pmVirtual").classList.toggle("active", mode === "virtual");
+    document.getElementById("pmReal").classList.toggle("active", mode === "real");
+    document.getElementById("virtualDock").classList.toggle("hidden", mode === "real");
+    document.getElementById("realDock").classList.toggle("active", mode === "real");
+    if (mode === "real") {
+      stopPlayback();
+      practiceMode = true;
+      document.getElementById("btnPractice").classList.add("on");
+      advanceToNextPlayable();
+    } else {
+      stopMic();
+    }
+    renderDesk();
+  }
+
+  // Virtual Keyboard
+  function buildKeyboard() {
+    const wrap = document.getElementById("pianoWrap");
+    wrap.innerHTML = "";
+    const baseOct = 4 + octaveShift;
+    const isWide = window.innerWidth >= 760;
+    const whiteLetters = isWide
+      ? [["C",0],["D",0],["E",0],["F",0],["G",0],["A",0],["B",0],["C",1],["D",1],["E",1],["F",1],["G",1],["A",1],["B",1],["C",2]]
+      : [["C",0],["D",0],["E",0],["F",0],["G",0],["A",0],["B",0],["C",1],["D",1],["E",1]];
+    const last = whiteLetters[whiteLetters.length - 1];
+    document.getElementById("rangeLabel").textContent = `C${baseOct} – ${last[0]}${baseOct + last[1]}`;
+
+    const whiteRow = document.createElement("div");
+    whiteRow.className = "white-keys";
+    const keyW = 100 / whiteLetters.length;
+
+    whiteLetters.forEach(([letName, offset]) => {
+      const oct = baseOct + offset;
+      const midi = (oct + 1) * 12 + SEMITONE_BASE[letName];
+      const key = document.createElement("button");
+      key.type = "button";
+      key.className = "w-key";
+      key.dataset.midi = String(midi);
+      key.innerHTML = `<span>${SOLFEGE_KO[letName]}</span><span class="k-sub">${letName}${oct}</span>`;
+      key.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        pressVirtualKey(midi, key, `${SOLFEGE_KO[letName]}${oct}`);
+      });
+      key.addEventListener("pointerup", () => key.classList.remove("pressed"));
+      key.addEventListener("pointercancel", () => key.classList.remove("pressed"));
+      whiteRow.appendChild(key);
+    });
+    wrap.appendChild(whiteRow);
+
+    whiteLetters.forEach(([letName, offset], i) => {
+      if (i >= whiteLetters.length - 1 || letName === "E" || letName === "B") return;
+      const oct = baseOct + offset;
+      const midi = (oct + 1) * 12 + SEMITONE_BASE[letName] + 1;
+      const bKey = document.createElement("button");
+      bKey.type = "button";
+      bKey.className = "b-key";
+      bKey.dataset.midi = String(midi);
+      const bW = keyW * 0.62;
+      bKey.style.width = bW + "%";
+      bKey.style.left = ((i + 1) * keyW - bW / 2) + "%";
+      bKey.textContent = `${letName}#`;
+      bKey.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        pressVirtualKey(midi, bKey, `${SOLFEGE_KO[letName]}♯${oct}`);
+      });
+      bKey.addEventListener("pointerup", () => bKey.classList.remove("pressed"));
+      bKey.addEventListener("pointercancel", () => bKey.classList.remove("pressed"));
+      wrap.appendChild(bKey);
+    });
+    updateTargetKeyHighlight();
+  }
+
+  function pressVirtualKey(midi, el, label) {
+    el.classList.add("pressed");
+    playTone(midi, 0.7);
+    document.getElementById("lastNoteLabel").textContent = `연주 중: ${label}`;
+    if (practiceMode && playMode === "virtual" && !uploadedDataUrl && activeIndex < parsedNotes.length) {
+      const target = parsedNotes[activeIndex];
+      if (!target.rest) {
+        if (midi === target.midi) {
+          activeIndex++; advanceToNextPlayable();
+          if (activeIndex >= parsedNotes.length) showToast("완주했어요! 멋져요!");
+          renderDesk();
+        } else {
+          el.classList.add("wrong");
+          setTimeout(() => el.classList.remove("wrong"), 220);
+        }
+      }
+    }
+  }
+
+  function updateTargetKeyHighlight() {
+    document.querySelectorAll(".w-key, .b-key").forEach(k => k.classList.remove("target"));
+    if (playMode !== "virtual" || uploadedDataUrl || (!practiceMode && !isPlaying) || activeIndex >= parsedNotes.length) return;
+    const note = parsedNotes[activeIndex];
+    if (!note || note.rest) return;
+    const el = document.querySelector(`[data-midi="${note.midi}"]`);
+    if (el) el.classList.add("target");
+  }
+
+  // Real-time Microphone Pitch Detection (Normalized Autocorrelation)
+  function autoCorrelate(buf, sampleRate, rmsThreshold) {
+    const SIZE = buf.length;
+    let rms = 0;
+    for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / SIZE);
+    if (rms < rmsThreshold) return { freq: -1, rms };
+
+    // Trim silence at edges
+    let r1 = 0, r2 = SIZE - 1;
+    const thres = rms * 0.25;
+    for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+    for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+    const sliced = buf.slice(r1, r2);
+    const n = sliced.length;
+    if (n < 64) return { freq: -1, rms };
+
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let sum = 0;
+      for (let j = 0; j < n - i; j++) sum += sliced[j] * sliced[j + i];
+      c[i] = sum;
+    }
+
+    let d = 0;
+    while (d < n - 1 && c[d] > c[d + 1]) d++;
+    let maxval = -1, maxpos = -1;
+    for (let i = d; i < n; i++) {
+      if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+    }
+    if (maxpos <= 0 || c[0] === 0 || maxval / c[0] < 0.72) return { freq: -1, rms };
+
+    let T0 = maxpos;
+    const x1 = c[T0 - 1] || c[T0];
+    const x2 = c[T0];
+    const x3 = c[T0 + 1] || c[T0];
+    const a = (x1 + x3 - 2 * x2) / 2;
+    const b = (x3 - x1) / 2;
+    if (a) T0 = T0 - b / (2 * a);
+
+    const freq = sampleRate / T0;
+    if (freq < 80 || freq > 1200) return { freq: -1, rms };
+    return { freq, rms };
+  }
+
+  async function startMic() {
+    if (!window.isSecureContext) {
+      showToast("보안 주소(https://)에서 열어야 마이크를 쓸 수 있어요");
+      document.getElementById("micFeedback").textContent = "현재 파일(file://·content://)로 열려 있어 Chrome이 마이크를 차단했어요. https:// 주소로 올려서 열면 바로 작동해요.";
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("이 환경에서는 마이크를 쓸 수 없어요. Chrome으로 열어 주세요!");
+      document.getElementById("micFeedback").textContent = "마이크 API가 차단된 환경이에요. https:// 주소로 Chrome에서 열어 주세요.";
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      micAudioCtx = new AC();
+      const src = micAudioCtx.createMediaStreamSource(micStream);
+      micAnalyser = micAudioCtx.createAnalyser();
+      micAnalyser.fftSize = 2048;
+      src.connect(micAnalyser);
+      micBuf = new Float32Array(micAnalyser.fftSize);
+      isListening = true;
+      const btn = document.getElementById("btnMicToggle");
+      btn.textContent = "마이크 끄기";
+      btn.classList.add("listening");
+      document.getElementById("micFeedback").textContent = "듣고 있어요! 악보에 표시된 건반을 눌러 보세요.";
+      micLoop();
+    } catch (e) {
+      const errName = (e && e.name) ? e.name : "Error";
+      showToast(`마이크 오류: ${errName}`);
+      document.getElementById("micFeedback").textContent =
+        errName === "NotAllowedError"
+          ? "사이트별 마이크 권한이 차단됐어요. 주소창 왼쪽 자물쇠/설정 아이콘 → 권한 → 마이크 허용으로 바꿔 주세요."
+          : `마이크를 열지 못했어요 (${errName}). https:// 주소와 다른 앱의 마이크 사용 여부를 확인해 주세요.`;
+    }
+  }
+
+  function stopMic() {
+    isListening = false;
+    if (micRaf) { cancelAnimationFrame(micRaf); micRaf = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (micAudioCtx) { micAudioCtx.close().catch(() => {}); micAudioCtx = null; }
+    const btn = document.getElementById("btnMicToggle");
+    btn.textContent = "마이크 켜기";
+    btn.classList.remove("listening");
+    document.getElementById("micMeterFill").style.width = "0%";
+    document.getElementById("micDetectedNote").textContent = "—";
+    document.getElementById("micDetectedFreq").textContent = "대기 중";
+    document.getElementById("detectedCard").classList.remove("match", "miss");
+  }
+
+  function micLoop() {
+    if (!isListening || !micAnalyser) return;
+    micAnalyser.getFloatTimeDomainData(micBuf);
+
+    const sliderVal = parseInt(document.getElementById("micThresh").value, 10) || 3;
+    const rmsThres = sliderVal * 0.008;
+    const { freq, rms } = autoCorrelate(micBuf, micAudioCtx.sampleRate, rmsThres);
+
+    const levelPct = Math.min(100, Math.round(rms * 420));
+    document.getElementById("micMeterFill").style.width = levelPct + "%";
+
+    if (rms < rmsThres * 0.85) {
+      sawDipSinceMatch = true;
+    }
+
+    const detCard = document.getElementById("detectedCard");
+    if (freq > 0) {
+      const midi = freqToMidi(freq);
+      if (midi === stableMidi) stableFrames++;
+      else { stableMidi = midi; stableFrames = 1; }
+
+      document.getElementById("micDetectedNote").textContent = midiToKo(midi);
+      document.getElementById("micDetectedFreq").textContent = `${midiToEng(midi)} · ${Math.round(freq)} Hz`;
+
+      if (stableFrames >= 3 && activeIndex < parsedNotes.length && !uploadedDataUrl) {
+        advanceToNextPlayable();
+        const target = parsedNotes[activeIndex];
+        if (target && !target.rest) {
+          const now = performance.now();
+          const isSameRepeat = (target.midi === lastMatchedMidi);
+          const readyForRepeat = !isSameRepeat || sawDipSinceMatch || (now - lastMatchTime > 520);
+
+          if (midi === target.midi && (now - lastMatchTime > 260) && readyForRepeat) {
+            detCard.classList.add("match");
+            detCard.classList.remove("miss");
+            lastMatchTime = now;
+            lastMatchedMidi = midi;
+            sawDipSinceMatch = false;
+            stableFrames = 0;
+            document.getElementById("micFeedback").textContent = `정확해요! ${target.label} 확인 → 다음 음`;
+            activeIndex++;
+            advanceToNextPlayable();
+            if (activeIndex >= parsedNotes.length) {
+              showToast("완주했어요! 정말 멋져요!");
+              document.getElementById("micFeedback").textContent = "곡 전체를 완주했어요! '처음'을 눌러 다시 쳐 보세요.";
+            }
+            renderDesk();
+          } else if (midi !== target.midi) {
+            detCard.classList.add("miss");
+            detCard.classList.remove("match");
+            const hint = midi > target.midi ? "조금 낮게 쳐 보세요" : "조금 높게 쳐 보세요";
+            document.getElementById("micFeedback").textContent = `${midiToKo(midi)} 들림 — 목표는 ${target.label} (${hint})`;
+          }
+        }
+      }
+    } else {
+      stableFrames = 0;
+    }
+
+    micRaf = requestAnimationFrame(micLoop);
+  }
+
+  // Playback
+  function stopPlayback() {
+    isPlaying = false;
+    clearTimeout(playTimer);
+    playTimer = null;
+    document.getElementById("btnPlay").textContent = "재생";
+    updateTargetKeyHighlight();
+  }
+
+  function stepPlayback() {
+    if (!isPlaying) return;
+    if (activeIndex >= parsedNotes.length) { stopPlayback(); activeIndex = 0; renderDesk(); return; }
+    const note = parsedNotes[activeIndex];
+    const durMs = Math.max(120, note.dur * (60000 / bpm));
+    renderDesk();
+    if (!note.rest) {
+      playTone(note.midi, durMs / 1000 * 0.9);
+      const k = document.querySelector(`[data-midi="${note.midi}"]`);
+      if (k) { k.classList.add("pressed"); setTimeout(() => k.classList.remove("pressed"), Math.min(250, durMs * 0.7)); }
+    }
+    activeIndex++;
+    playTimer = setTimeout(stepPlayback, durMs);
+  }
+
+  // Library
+  function renderLibrary() {
+    const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+    const list = document.getElementById("songList");
+    list.innerHTML = "";
+    const filtered = songs.filter(s => (currentCat === "all" || s.category === currentCat) && (!q || (s.title + " " + (s.composer||"") + " " + s.notes).toLowerCase().includes(q)));
+    if (!filtered.length) { list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--ink-soft);font-size:13px;">검색 결과가 없어요. 위에서 AI로 악보를 만들어 보세요.</div>`; return; }
+    filtered.forEach(s => {
+      const row = document.createElement("div");
+      row.className = "song-item" + (s.id === currentSong.id ? " current" : "");
+      const main = document.createElement("button");
+      main.type = "button";
+      main.style.cssText = "all:unset;cursor:pointer;flex:1 1 auto;min-width:0;";
+      main.innerHTML = `<div class="song-item-title">${escapeXml(s.title)}</div><div class="song-item-sub">${escapeXml(s.category)} · ${escapeXml(s.composer||"")} · ${s.meter||4}/4</div>`;
+      main.addEventListener("click", () => { selectSong(s); switchTab("play"); });
+      row.appendChild(main);
+      if (s.category === "내 악보" || s.category === "AI 악보") {
+        const del = document.createElement("button");
+        del.type = "button"; del.className = "mini-del"; del.textContent = "삭제";
+        del.addEventListener("click", e => {
+          e.stopPropagation();
+          if (s.category === "AI 악보") aiIds = aiIds.filter(x => x !== s.id), lsSet("piano_ai_ids", JSON.stringify(aiIds));
+          else customIds = customIds.filter(x => x !== s.id), lsSet("piano_custom_ids", JSON.stringify(customIds));
+          lsRem("piano_song_" + s.id); rebuildSongs();
+          if (currentSong.id === s.id) selectSong(BUILTIN_SONGS[0]); else renderLibrary();
+        });
+        row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+  }
+
+  function selectSong(s) {
+    stopPlayback(); uploadedDataUrl = null; currentSong = s;
+    parsedNotes = parseNoteString(s.notes); activeIndex = 0; lastMatchedMidi = null;
+    bpm = s.bpm || 100;
+    document.getElementById("bpmRange").value = String(bpm);
+    document.getElementById("bpmText").textContent = `${bpm} BPM`;
+    lsSet("piano_last_song", s.id); lsSet("piano_bpm", String(bpm));
+    renderDesk(); renderLibrary();
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".mode-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+    if (name === "library") renderLibrary();
+    if (name === "compose") updateComposerPreview();
+  }
+
+  function updateComposerPreview() {
+    const notes = parseNoteString(document.getElementById("compNotes").value);
+    const meter = parseInt(document.getElementById("compMeter").value, 10) || 4;
+    document.getElementById("compPreview").innerHTML = renderScoreSvg(notes, { meter, showSolfege: true, width: 380, notesPerRow: 8 });
+  }
+
+  // Direct AI Generation in Chrome
+  function extractJson(text) {
+    text = text.trim();
+    const m = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (m) text = m[1].trim();
+    const s = text.indexOf("{"), e = text.lastIndexOf("}");
+    if (s !== -1 && e > s) text = text.slice(s, e + 1);
+    return JSON.parse(text);
+  }
+
+  async function generateAiSong() {
+    const query = (document.getElementById("aiQuery").value || "").trim();
+    if (!query) { showToast("찾을 곡 이름을 입력해 주세요"); return; }
+    const cfg = getAiCfg();
+    if (!cfg.api_key) { openAiModal(); showToast("먼저 API 키를 등록해 주세요"); return; }
+    const level = (document.querySelector('input[name="aiLevel"]:checked') || {}).value || "easy";
+    const prompt = `당신은 피아노 선생님입니다. "${query}" 곡을 난이도 "${level}"로 오른손 쉬운 피아노 멜로디로 편곡해 순수 JSON만 응답하세요.
+규칙: notes는 공백 구분 토큰(예: C4 D4 E4 F4 G4(2) R), 음역 C4~E5 중심, meter는 3 또는 4, bpm은 60~150.
+{"title":"곡 제목","composer":"작곡가/출처","meter":4,"bpm":104,"keyLabel":"다장조","notes":"C4 D4 ...","memo":"한 줄 편곡 안내"}`;
+
+    const btn = document.getElementById("btnAiGen");
+    btn.disabled = true; btn.textContent = "생성 중...";
+    try {
+      let rawText = "";
+      if (cfg.provider === "gemini") {
+        const model = cfg.model || DEFAULT_MODELS.gemini;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.api_key)}`;
+        for (let i = 0; i < 2; i++) {
+          const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { response_mime_type: "application/json", temperature: 0.4 } }) });
+          if ((r.status === 429 || r.status === 503) && i === 0) { await new Promise(res => setTimeout(res, 600)); continue; }
+          if (!r.ok) throw new Error(`Gemini 오류 (${r.status})`);
+          const d = await r.json(); rawText = d.candidates[0].content.parts[0].text; break;
+        }
+      } else if (cfg.provider === "openai") {
+        const r = await fetch("https://api.openai.com/v1/chat/completions", { method: "POST", headers: { "Authorization": `Bearer ${cfg.api_key}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: cfg.model || DEFAULT_MODELS.openai, response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] }) });
+        if (!r.ok) throw new Error(`OpenAI 오류 (${r.status})`);
+        rawText = (await r.json()).choices[0].message.content;
+      } else {
+        const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": cfg.api_key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "Content-Type": "application/json" }, body: JSON.stringify({ model: cfg.model || DEFAULT_MODELS.anthropic, max_tokens: 900, messages: [{ role: "user", content: prompt }] }) });
+        if (!r.ok) throw new Error(`Claude 오류 (${r.status})`);
+        rawText = (await r.json()).content[0].text;
+      }
+
+      const obj = extractJson(rawText);
+      const parsed = parseNoteString(obj.notes || "");
+      if (parsed.filter(n => !n.rest).length < 4) throw new Error("음표를 충분히 만들지 못했어요");
+      const song = {
+        id: "ai_" + Date.now(), title: obj.title || query, composer: obj.composer || "AI 편곡",
+        category: "AI 악보", meter: obj.meter === 3 ? 3 : 4, bpm: Math.max(55, Math.min(165, parseInt(obj.bpm, 10) || 100)),
+        keyLabel: obj.keyLabel || "다장조", notes: obj.notes, memo: obj.memo || "AI가 생성한 쉬운 멜로디 편곡이에요."
+      };
+      aiIds.unshift(song.id);
+      lsSet("piano_ai_ids", JSON.stringify(aiIds));
+      lsSet("piano_song_" + song.id, JSON.stringify(song));
+      rebuildSongs();
+      document.getElementById("aiQuery").value = "";
+      selectSong(song); switchTab("play");
+      showToast(`"${song.title}" 추가 완료!`);
+    } catch (e) {
+      const msg = String(e.message || "");
+      showToast(msg.includes("Failed to fetch") ? "Chrome 브라우저에서 열어 주세요!" : (msg || "생성 실패"));
+    } finally {
+      btn.disabled = false; btn.textContent = "악보 생성";
+    }
+  }
+
+  function openAiModal() {
+    const cfg = getAiCfg();
+    document.getElementById("aiProvider").value = cfg.provider || "gemini";
+    document.getElementById("aiModel").value = cfg.model || DEFAULT_MODELS.gemini;
+    document.getElementById("aiApiKey").value = cfg.api_key || "";
+    document.getElementById("aiModal").classList.add("open");
+  }
+
+  // Export PNG / PDF
+  function renderPrintableCanvas(songObj) {
+    return new Promise((resolve, reject) => {
+      const svgStr = renderScoreSvg(parseNoteString(songObj.notes), {
+        meter: songObj.meter || 4, showSolfege: true, printable: true,
+        title: songObj.title, meta: `${songObj.category} · ${songObj.meter||4}/4 · ${songObj.composer||""}`, width: 1000, notesPerRow: 16
+      });
+      const img = new Image();
+      const url = URL.createObjectURL(new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" }));
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width * 2; canvas.height = img.height * 2;
+        const ctx = canvas.getContext("2d"); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(url); resolve(canvas);
+      };
+      img.onerror = e => { URL.revokeObjectURL(url); reject(e); };
+      img.src = url;
+    });
+  }
+
+  function triggerDownload(dataUrl, filename) {
+    const a = document.createElement("a"); a.href = dataUrl; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function buildPdfFromJpeg(jpegBytes, imgW, imgH) {
+    const pageW = 595, pageH = 842, margin = 28;
+    const sc = Math.min((pageW - margin*2)/imgW, (pageH - margin*2)/imgH);
+    const dW = imgW*sc, dH = imgH*sc, x = (pageW-dW)/2, y = pageH - margin - dH;
+    const enc = s => new TextEncoder().encode(s);
+    const chunks = [], offsets = [0]; let pos = 0;
+    const pB = a => { chunks.push(a); pos += a.length; };
+    const pS = s => pB(enc(s));
+    pS("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    offsets.push(pos); pS("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    offsets.push(pos); pS("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+    offsets.push(pos); pS(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+    offsets.push(pos); pS(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`); pB(jpegBytes); pS("\nendstream\nendobj\n");
+    const cs = `q ${dW.toFixed(2)} 0 0 ${dH.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+    offsets.push(pos); pS(`5 0 obj\n<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    const xp = pos; pS(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+    for (let i = 1; i < offsets.length; i++) pS(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+    pS(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xp}\n%%EOF`);
+    return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(new Blob(chunks, { type: "application/pdf" })); });
+  }
+
+  async function exportScore(kind) {
+    const t = exportSourceSong || currentSong;
+    const name = (t.title || "piano-score").replace(/[\\/:*?"<>|]/g, "_");
+    try {
+      const c = await renderPrintableCanvas(t);
+      if (kind === "png") triggerDownload(c.toDataURL("image/png"), `${name}.png`), showToast("PNG 저장됨");
+      else {
+        const b64 = c.toDataURL("image/jpeg", 0.92).split(",")[1];
+        const bin = atob(b64), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        triggerDownload(await buildPdfFromJpeg(bytes, c.width, c.height), `${name}.pdf`);
+        showToast("PDF 저장됨");
+      }
+      document.getElementById("exportModal").classList.remove("open");
+    } catch (e) { showToast("파일 생성 실패"); }
+  }
+
+  // Wiring
+  document.getElementById("pmVirtual").addEventListener("click", () => setPlayMode("virtual"));
+  document.getElementById("pmReal").addEventListener("click", () => setPlayMode("real"));
+  document.getElementById("btnMicToggle").addEventListener("click", () => isListening ? stopMic() : startMic());
+
+  document.querySelectorAll(".mode-tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    if (uploadedDataUrl) return showToast("내장 악보에서 재생할 수 있어요");
+    if (isPlaying) return stopPlayback();
+    ensureAudio(); practiceMode = false; document.getElementById("btnPractice").classList.remove("on");
+    if (activeIndex >= parsedNotes.length) activeIndex = 0;
+    isPlaying = true; document.getElementById("btnPlay").textContent = "정지"; stepPlayback();
+  });
+  document.getElementById("btnReset").addEventListener("click", () => { stopPlayback(); activeIndex = 0; lastMatchedMidi = null; renderDesk(); });
+  document.getElementById("btnPractice").addEventListener("click", () => { stopPlayback(); practiceMode = !practiceMode; document.getElementById("btnPractice").classList.toggle("on", practiceMode); renderDesk(); });
+  document.getElementById("btnSolfege").addEventListener("click", () => { showSolfege = !showSolfege; document.getElementById("btnSolfege").classList.toggle("on", showSolfege); lsSet("piano_show_solfege", showSolfege ? "1" : "0"); renderDesk(); });
+  document.getElementById("bpmRange").addEventListener("input", e => { bpm = parseInt(e.target.value, 10) || 100; document.getElementById("bpmText").textContent = `${bpm} BPM`; lsSet("piano_bpm", String(bpm)); });
+  document.getElementById("octDown").addEventListener("click", () => { if (octaveShift > -1) { octaveShift--; buildKeyboard(); } });
+  document.getElementById("octUp").addEventListener("click", () => { if (octaveShift < 1) { octaveShift++; buildKeyboard(); } });
+
+  document.getElementById("searchInput").addEventListener("input", renderLibrary);
+  document.querySelectorAll("#catChips .chip").forEach(ch => ch.addEventListener("click", () => {
+    document.querySelectorAll("#catChips .chip").forEach(c => c.classList.remove("active"));
+    ch.classList.add("active"); currentCat = ch.dataset.cat; renderLibrary();
+  }));
+
+  document.getElementById("btnUpload").addEventListener("click", () => document.getElementById("fileInput").click());
+  document.getElementById("fileInput").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const fr = new FileReader(); fr.onload = () => { stopPlayback(); uploadedDataUrl = fr.result; switchTab("play"); renderDesk(); };
+    fr.readAsDataURL(f); e.target.value = "";
+  });
+  document.getElementById("btnClearUpload").addEventListener("click", () => { uploadedDataUrl = null; renderDesk(); });
+
+  document.getElementById("compNotes").addEventListener("input", updateComposerPreview);
+  document.getElementById("compMeter").addEventListener("change", updateComposerPreview);
+  document.getElementById("notePad").addEventListener("click", e => {
+    const b = e.target.closest("[data-ins]"); if (!b) return;
+    const ins = b.dataset.ins, area = document.getElementById("compNotes");
+    area.value = ins.startsWith("(") ? area.value.replace(/\s+$/, "") + ins + " " : (area.value.trim() ? area.value.trim() + " " : "") + ins + " ";
+    const tn = parseNoteString(ins); if (tn.length && !tn[0].rest) playTone(tn[0].midi, 0.4);
+    updateComposerPreview();
+  });
+  document.getElementById("btnSaveCustom").addEventListener("click", () => {
+    const notesStr = (document.getElementById("compNotes").value || "").trim();
+    if (!parseNoteString(notesStr).length) return showToast("음표를 1개 이상 입력해 주세요");
+    const song = { id: "custom_" + Date.now(), title: (document.getElementById("compTitle").value || "").trim() || "내가 만든 악보", composer: "직접 작성", category: "내 악보", meter: parseInt(document.getElementById("compMeter").value, 10) || 4, bpm: 100, keyLabel: "다장조", notes: notesStr };
+    customIds.push(song.id); lsSet("piano_custom_ids", JSON.stringify(customIds)); lsSet("piano_song_" + song.id, JSON.stringify(song));
+    rebuildSongs(); selectSong(song); switchTab("play"); showToast("저장했어요");
+  });
+  document.getElementById("btnCompExport").addEventListener("click", () => {
+    exportSourceSong = { title: (document.getElementById("compTitle").value || "").trim() || "내가 만든 악보", composer: "직접 작성", category: "내 악보", meter: parseInt(document.getElementById("compMeter").value, 10) || 4, notes: document.getElementById("compNotes").value };
+    document.getElementById("exportModal").classList.add("open");
+  });
+
+  document.getElementById("btnExportOpen").addEventListener("click", () => { exportSourceSong = currentSong; document.getElementById("exportModal").classList.add("open"); });
+  document.getElementById("btnCloseExport").addEventListener("click", () => document.getElementById("exportModal").classList.remove("open"));
+  document.getElementById("btnDownloadPdf").addEventListener("click", () => exportScore("pdf"));
+  document.getElementById("btnDownloadPng").addEventListener("click", () => exportScore("png"));
+
+  document.getElementById("btnAiConfig").addEventListener("click", openAiModal);
+  document.getElementById("btnCloseAi").addEventListener("click", () => document.getElementById("aiModal").classList.remove("open"));
+  document.getElementById("aiProvider").addEventListener("change", e => { document.getElementById("aiModel").value = DEFAULT_MODELS[e.target.value] || ""; });
+  document.getElementById("btnSaveAi").addEventListener("click", () => {
+    const provider = document.getElementById("aiProvider").value;
+    const model = (document.getElementById("aiModel").value || "").trim() || DEFAULT_MODELS[provider];
+    const api_key = (document.getElementById("aiApiKey").value || "").trim();
+    if (!api_key) return showToast("API 키를 입력해 주세요");
+    lsSet("piano_ai_cfg", JSON.stringify({ provider, model, api_key }));
+    updateAiStatus(); document.getElementById("aiModal").classList.remove("open"); showToast("AI 설정을 저장했어요");
+  });
+  document.getElementById("btnAiGen").addEventListener("click", generateAiSong);
+
+  window.addEventListener("resize", () => { buildKeyboard(); renderDesk(); });
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+  loadPersisted();
+  parsedNotes = parseNoteString(currentSong.notes);
+  document.getElementById("btnSolfege").classList.toggle("on", showSolfege);
+  document.getElementById("bpmRange").value = String(bpm);
+  document.getElementById("bpmText").textContent = `${bpm} BPM`;
+  buildKeyboard();
+  renderDesk();
+})();
+</script>
+</body>
+</html>
