@@ -343,13 +343,26 @@ html, body {
   overflow: hidden;
 }
 
+/* Hide piano/mic docks on library & compose tabs so song list and editor have full screen height */
+body.tab-library .keyboard-dock,
+body.tab-library .mic-dock,
+body.tab-compose .keyboard-dock,
+body.tab-compose .mic-dock {
+  display: none !important;
+}
+
+body.tab-library .main-stage,
+body.tab-compose .main-stage {
+  padding-bottom: calc(10px + var(--safe-b));
+}
+
 .lib-top {
   flex: 0 0 auto;
-  padding: 12px 12px 8px;
+  padding: 10px 10px 8px;
   border-bottom: 1px solid rgba(107, 93, 77, 0.18);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .ai-box {
@@ -1104,7 +1117,7 @@ html, body {
         const x = padX + clefW + (j + 0.5) * stepW + (r === 0 ? (printable ? 10 : 6) : 0);
         const isHi = !printable && idx === highlightIdx;
         const fillCol = isHi ? hi : ink;
-        if (isHi) svg += `<rect x="${x - stepW*0.42}" y="${staffTop - S*1.6}" width="${stepW*0.84}" height="${S*7.6}" rx="6" fill="rgba(200,155,75,0.24)"/>`;
+        if (isHi) svg += `<rect id="activeNoteRect" data-row="${r}" x="${x - stepW*0.42}" y="${staffTop - S*1.6}" width="${stepW*0.84}" height="${S*7.6}" rx="6" fill="rgba(200,155,75,0.24)"/>`;
         if (n.rest) {
           svg += `<text x="${x}" y="${staffTop + S*2.55}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?24:16}" fill="${fillCol}">𝄽</text>`;
         } else {
@@ -1159,11 +1172,32 @@ html, body {
       svgWrap.style.display = "block"; upWrap.classList.remove("active");
       const wide = window.innerWidth >= 700;
       svgWrap.innerHTML = renderScoreSvg(parsedNotes, { meter: currentSong.meter || 4, showSolfege, highlightIdx: activeIndex, width: wide ? 760 : 380, notesPerRow: wide ? 14 : 8 });
+      autoScrollToActiveNote();
     }
 
     updatePracticeUI();
     updateTargetKeyHighlight();
     updateMicTargetDisplay();
+  }
+
+  let lastAutoScrollRow = -1;
+  function autoScrollToActiveNote() {
+    const scroller = document.getElementById("sheetScroll");
+    const hiEl = document.getElementById("activeNoteRect");
+    if (!scroller || !hiEl) return;
+    const rowIdx = parseInt(hiEl.getAttribute("data-row") || "0", 10);
+    // Scroll whenever moving to a new row (or if active note is out of view)
+    const sRect = scroller.getBoundingClientRect();
+    const hRect = hiEl.getBoundingClientRect();
+    const relTop = hRect.top - sRect.top + scroller.scrollTop;
+    const desired = Math.max(0, relTop - scroller.clientHeight * 0.2);
+    const outOfComfortZone =
+      (hRect.top < sRect.top + 8) ||
+      (hRect.bottom > sRect.bottom - Math.min(90, scroller.clientHeight * 0.35));
+    if (rowIdx !== lastAutoScrollRow || outOfComfortZone) {
+      lastAutoScrollRow = rowIdx;
+      scroller.scrollTo({ top: desired, behavior: "smooth" });
+    }
   }
 
   function updatePracticeUI() {
@@ -1519,19 +1553,24 @@ html, body {
 
   function selectSong(s) {
     stopPlayback(); uploadedDataUrl = null; currentSong = s;
-    parsedNotes = parseNoteString(s.notes); activeIndex = 0; lastMatchedMidi = null;
+    parsedNotes = parseNoteString(s.notes); activeIndex = 0; lastMatchedMidi = null; lastAutoScrollRow = -1;
     bpm = s.bpm || 100;
     document.getElementById("bpmRange").value = String(bpm);
     document.getElementById("bpmText").textContent = `${bpm} BPM`;
     lsSet("piano_last_song", s.id); lsSet("piano_bpm", String(bpm));
     renderDesk(); renderLibrary();
+    const sc = document.getElementById("sheetScroll");
+    if (sc) sc.scrollTop = 0;
   }
 
   function switchTab(name) {
+    document.body.classList.remove("tab-play", "tab-library", "tab-compose");
+    document.body.classList.add("tab-" + name);
     document.querySelectorAll(".mode-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === name));
     document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
     if (name === "library") renderLibrary();
     if (name === "compose") updateComposerPreview();
+    if (name === "play") setTimeout(autoScrollToActiveNote, 40);
   }
 
   function updateComposerPreview() {
@@ -1755,6 +1794,7 @@ html, body {
   if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+  document.body.classList.add("tab-play");
   loadPersisted();
   parsedNotes = parseNoteString(currentSong.notes);
   document.getElementById("btnSolfege").classList.toggle("on", showSolfege);
