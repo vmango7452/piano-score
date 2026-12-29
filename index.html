@@ -1325,50 +1325,83 @@ body.tab-compose .main-stage {
     if (el) el.classList.add("target");
   }
 
-  // Real-time Microphone Pitch Detection (Normalized Autocorrelation)
-  function autoCorrelate(buf, sampleRate, rmsThreshold) {
-    const SIZE = buf.length;
+  // Real-time Microphone Pitch Detection (YIN CMNDF — gold standard for acoustic pianos)
+  function detectPitchYIN(buf, sampleRate, rmsThreshold) {
+    const N = buf.length;
     let rms = 0;
-    for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
-    rms = Math.sqrt(rms / SIZE);
-    if (rms < rmsThreshold) return { freq: -1, rms };
+    for (let i = 0; i < N; i++) rms += buf[i] * buf[i];
+    rms = Math.sqrt(rms / N);
+    if (rms < rmsThreshold) return { freq: -1, rms, prob: 0 };
 
-    // Trim silence at edges
-    let r1 = 0, r2 = SIZE - 1;
-    const thres = rms * 0.25;
-    for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
-    for (let i = 1; i < SIZE / 2; i++) if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
-    const sliced = buf.slice(r1, r2);
-    const n = sliced.length;
-    if (n < 64) return { freq: -1, rms };
+    // Remove DC offset for clean difference calculation
+    let mean = 0;
+    for (let i = 0; i < N; i++) mean += buf[i];
+    mean /= N;
 
-    const c = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
+    const half = Math.min(Math.floor(N / 2), 1024);
+    const minLag = Math.max(2, Math.floor(sampleRate / 1800)); // up to ~A6
+    const maxLag = Math.min(half - 2, Math.floor(sampleRate / 65)); // down to ~C2
+    if (maxLag <= minLag) return { freq: -1, rms, prob: 0 };
+
+    // Difference function d(tau)
+    const yin = new Float32Array(maxLag + 2);
+    const win = half;
+    for (let tau = 1; tau <= maxLag; tau++) {
       let sum = 0;
-      for (let j = 0; j < n - i; j++) sum += sliced[j] * sliced[j + i];
-      c[i] = sum;
+      for (let i = 0; i < win; i++) {
+        const delta = (buf[i] - mean) - (buf[i + tau] - mean);
+        sum += delta * delta;
+      }
+      yin[tau] = sum;
     }
 
-    let d = 0;
-    while (d < n - 1 && c[d] > c[d + 1]) d++;
-    let maxval = -1, maxpos = -1;
-    for (let i = d; i < n; i++) {
-      if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+    // Cumulative mean normalized difference function (CMNDF)
+    yin[0] = 1;
+    let runningSum = 0;
+    for (let tau = 1; tau <= maxLag; tau++) {
+      runningSum += yin[tau];
+      yin[tau] = runningSum > 0 ? (yin[tau] * tau) / runningSum : 1;
     }
-    if (maxpos <= 0 || c[0] === 0 || maxval / c[0] < 0.72) return { freq: -1, rms };
 
-    let T0 = maxpos;
-    const x1 = c[T0 - 1] || c[T0];
-    const x2 = c[T0];
-    const x3 = c[T0 + 1] || c[T0];
-    const a = (x1 + x3 - 2 * x2) / 2;
-    const b = (x3 - x1) / 2;
-    if (a) T0 = T0 - b / (2 * a);
+    // Absolute threshold: pick FIRST dip below 0.16 to prevent octave-down errors
+    const threshold = 0.16;
+    let tauEstimate = -1;
+    for (let tau = minLag; tau <= maxLag; tau++) {
+      if (yin[tau] < threshold) {
+        while (tau + 1 <= maxLag && yin[tau + 1] < yin[tau]) tau++;
+        tauEstimate = tau;
+        break;
+      }
+    }
 
-    const freq = sampleRate / T0;
-    if (freq < 80 || freq > 1200) return { freq: -1, rms };
-    return { freq, rms };
+    // Fallback: best global minimum if confidence is still decent
+    if (tauEstimate === -1) {
+      let bestVal = 0.28;
+      for (let tau = minLag; tau <= maxLag; tau++) {
+        if (yin[tau] < bestVal) { bestVal = yin[tau]; tauEstimate = tau; }
+      }
+    }
+    if (tauEstimate <= 0) return { freq: -1, rms, prob: 0 };
+
+    // Parabolic interpolation for sub-sample accuracy
+    let betterTau = tauEstimate;
+    if (tauEstimate > 1 && tauEstimate < maxLag) {
+      const s0 = yin[tauEstimate - 1];
+      const s1 = yin[tauEstimate];
+      const s2 = yin[tauEstimate + 1];
+      const denom = 2 * (2 * s1 - s2 - s0);
+      if (denom !== 0) betterTau = tauEstimate + (s2 - s0) / denom;
+    }
+
+    const freq = sampleRate / betterTau;
+    const prob = Math.max(0, Math.min(1, 1 - yin[tauEstimate]));
+    if (freq < 65 || freq > 1800 || prob < 0.72) return { freq: -1, rms, prob };
+    return { freq, rms, prob };
   }
+
+  let pitchHistory = [];
+  let onsetCooldownUntil = 0;
+  let lastRmsVal = 0;
 
   async function startMic() {
     if (!window.isSecureContext) {
@@ -1392,15 +1425,33 @@ body.tab-compose .main-stage {
       const AC = window.AudioContext || window.webkitAudioContext;
       micAudioCtx = new AC();
       const src = micAudioCtx.createMediaStreamSource(micStream);
+
+      // Band-pass filter: cut low room rumble (<75Hz) & sharp hammer clicks (>2200Hz)
+      const hp = micAudioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 75;
+      hp.Q.value = 0.7;
+
+      const lp = micAudioCtx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2200;
+      lp.Q.value = 0.7;
+
       micAnalyser = micAudioCtx.createAnalyser();
-      micAnalyser.fftSize = 2048;
-      src.connect(micAnalyser);
+      micAnalyser.fftSize = 4096; // longer window = far stabler piano pitch
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(micAnalyser);
+
       micBuf = new Float32Array(micAnalyser.fftSize);
+      pitchHistory = [];
+      lastRmsVal = 0;
+      onsetCooldownUntil = 0;
       isListening = true;
       const btn = document.getElementById("btnMicToggle");
       btn.textContent = "마이크 끄기";
       btn.classList.add("listening");
-      document.getElementById("micFeedback").textContent = "듣고 있어요! 악보에 표시된 건반을 눌러 보세요.";
+      document.getElementById("micFeedback").textContent = "정밀 모드(YIN)로 듣고 있어요! 건반을 또렷하게 눌러 주세요.";
       micLoop();
     } catch (e) {
       const errName = (e && e.name) ? e.name : "Error";
@@ -1414,6 +1465,7 @@ body.tab-compose .main-stage {
 
   function stopMic() {
     isListening = false;
+    pitchHistory = [];
     if (micRaf) { cancelAnimationFrame(micRaf); micRaf = null; }
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
     if (micAudioCtx) { micAudioCtx.close().catch(() => {}); micAudioCtx = null; }
@@ -1426,45 +1478,72 @@ body.tab-compose .main-stage {
     document.getElementById("detectedCard").classList.remove("match", "miss");
   }
 
+  function medianMidi(arr) {
+    const counts = {};
+    let best = arr[arr.length - 1], maxC = 0;
+    for (const m of arr) {
+      counts[m] = (counts[m] || 0) + 1;
+      if (counts[m] > maxC) { maxC = counts[m]; best = m; }
+    }
+    return { midi: best, count: maxC };
+  }
+
   function micLoop() {
     if (!isListening || !micAnalyser) return;
     micAnalyser.getFloatTimeDomainData(micBuf);
 
     const sliderVal = parseInt(document.getElementById("micThresh").value, 10) || 3;
-    const rmsThres = sliderVal * 0.008;
-    const { freq, rms } = autoCorrelate(micBuf, micAudioCtx.sampleRate, rmsThres);
+    const rmsThres = sliderVal * 0.004; // more sensitive for acoustic pianos 1~2m away
+    const { freq, rms } = detectPitchYIN(micBuf, micAudioCtx.sampleRate, rmsThres);
 
-    const levelPct = Math.min(100, Math.round(rms * 420));
+    const levelPct = Math.min(100, Math.round(rms * 520));
     document.getElementById("micMeterFill").style.width = levelPct + "%";
 
-    if (rms < rmsThres * 0.85) {
+    const now = performance.now();
+    // Ignore first ~45ms right after a sharp hammer strike transient
+    if (rms > lastRmsVal * 2.4 && rms > rmsThres * 2.2) {
+      onsetCooldownUntil = now + 45;
+      pitchHistory = [];
+    }
+    lastRmsVal = rms;
+
+    if (rms < rmsThres * 0.9) {
       sawDipSinceMatch = true;
+      pitchHistory = [];
     }
 
     const detCard = document.getElementById("detectedCard");
-    if (freq > 0) {
-      const midi = freqToMidi(freq);
-      if (midi === stableMidi) stableFrames++;
-      else { stableMidi = midi; stableFrames = 1; }
+    if (freq > 0 && now >= onsetCooldownUntil) {
+      const midiFloat = 69 + 12 * Math.log2(freq / 440);
+      const midi = Math.round(midiFloat);
+      const cents = Math.round((midiFloat - midi) * 100);
+      const centsStr = cents >= 0 ? `+${cents}¢` : `${cents}¢`;
 
-      document.getElementById("micDetectedNote").textContent = midiToKo(midi);
-      document.getElementById("micDetectedFreq").textContent = `${midiToEng(midi)} · ${Math.round(freq)} Hz`;
+      pitchHistory.push(midi);
+      if (pitchHistory.length > 5) pitchHistory.shift();
+      const { midi: modeMidi, count: modeCount } = medianMidi(pitchHistory);
 
-      if (stableFrames >= 3 && activeIndex < parsedNotes.length && !uploadedDataUrl) {
+      document.getElementById("micDetectedNote").textContent = midiToKo(modeMidi);
+      document.getElementById("micDetectedFreq").textContent = `${midiToEng(modeMidi)} · ${Math.round(freq)}Hz (${centsStr})`;
+
+      if (modeCount >= 3 && activeIndex < parsedNotes.length && !uploadedDataUrl) {
         advanceToNextPlayable();
         const target = parsedNotes[activeIndex];
         if (target && !target.rest) {
-          const now = performance.now();
           const isSameRepeat = (target.midi === lastMatchedMidi);
-          const readyForRepeat = !isSameRepeat || sawDipSinceMatch || (now - lastMatchTime > 520);
+          const readyForRepeat = !isSameRepeat || sawDipSinceMatch || (now - lastMatchTime > 480);
 
-          if (midi === target.midi && (now - lastMatchTime > 260) && readyForRepeat) {
+          // Accept exact target MIDI (or ±45¢ near-tune) AND tolerate rare 1-octave-up harmonic spike on same note name
+          const sameNoteClassOctave = (Math.abs(modeMidi - target.midi) === 12);
+          const matched = (modeMidi === target.midi) || (sameNoteClassOctave && Math.abs(cents) <= 35);
+
+          if (matched && (now - lastMatchTime > 240) && readyForRepeat) {
             detCard.classList.add("match");
             detCard.classList.remove("miss");
             lastMatchTime = now;
-            lastMatchedMidi = midi;
+            lastMatchedMidi = target.midi;
             sawDipSinceMatch = false;
-            stableFrames = 0;
+            pitchHistory = [];
             document.getElementById("micFeedback").textContent = `정확해요! ${target.label} 확인 → 다음 음`;
             activeIndex++;
             advanceToNextPlayable();
@@ -1473,16 +1552,14 @@ body.tab-compose .main-stage {
               document.getElementById("micFeedback").textContent = "곡 전체를 완주했어요! '처음'을 눌러 다시 쳐 보세요.";
             }
             renderDesk();
-          } else if (midi !== target.midi) {
+          } else if (!matched) {
             detCard.classList.add("miss");
             detCard.classList.remove("match");
-            const hint = midi > target.midi ? "조금 낮게 쳐 보세요" : "조금 높게 쳐 보세요";
-            document.getElementById("micFeedback").textContent = `${midiToKo(midi)} 들림 — 목표는 ${target.label} (${hint})`;
+            const hint = modeMidi > target.midi ? "조금 낮게" : "조금 높게";
+            document.getElementById("micFeedback").textContent = `${midiToKo(modeMidi)} 들림 → 목표 ${target.label} (${hint})`;
           }
         }
       }
-    } else {
-      stableFrames = 0;
     }
 
     micRaf = requestAnimationFrame(micLoop);
