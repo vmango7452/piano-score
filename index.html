@@ -3,52 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#2C1F18">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <title>피아노 악보</title>
 <style>
 /*
-  Rosewood Upright Piano Music Desk — standalone Chrome edition
+  Crisp White Studio Piano Music Desk — standalone Chrome edition
   Supports BOTH Virtual Piano (touch keys) and Real Piano (live microphone pitch detection via getUserMedia).
 */
 :root {
-  --wood: #2C1F18;
-  --wood-deep: #1E140F;
-  --wood-lit: #3D2B21;
-  --brass: #C89B4B;
-  --brass-bright: #E4BD6B;
-  --felt: #8A2424;
-  --paper: #FBF7EE;
-  --paper-edge: #E5DAC4;
-  --ink: #221B15;
-  --ink-soft: #6B5D4D;
-  --accent: #B8862E;
-  --accent-bg: rgba(200, 155, 75, 0.18);
-  --danger: #B33A3A;
-  --ok: #2D6F4E;
-  --ok-bg: rgba(45, 111, 78, 0.18);
-  --on-wood: #F5EFE4;
-  --on-wood-soft: #BFAEA0;
+  --wood: #F5F6F8;
+  --wood-deep: #FFFFFF;
+  --wood-lit: #FFFFFF;
+  --brass: #2563EB;
+  --brass-bright: #1D4ED8;
+  --felt: #EEF2F7;
+  --paper: #FFFFFF;
+  --paper-edge: #E2E6ED;
+  --ink: #18181B;
+  --ink-soft: #64748B;
+  --accent: #2563EB;
+  --accent-bg: rgba(37, 99, 235, 0.12);
+  --danger: #DC2626;
+  --ok: #16A34A;
+  --ok-bg: rgba(22, 163, 74, 0.12);
+  --on-wood: #18181B;
+  --on-wood-soft: #64748B;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --wood: #17110E;
-    --wood-deep: #0E0A08;
-    --wood-lit: #261C17;
-    --brass: #D4AA5B;
-    --brass-bright: #EBC67A;
-    --felt: #741C1C;
-    --paper: #ECE4D4;
-    --paper-edge: #CBBFA8;
-    --ink: #1D1712;
-    --ink-soft: #5D5042;
-    --on-wood: #F3ECE0;
-    --on-wood-soft: #A89687;
-  }
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -70,9 +53,7 @@ html, body {
   width: 100%;
   height: 100%;
   padding-top: var(--safe-t);
-  background:
-    radial-gradient(ellipse 120% 45% at 50% 0%, rgba(200, 155, 75, 0.14), transparent 65%),
-    linear-gradient(180deg, var(--wood-lit) 0%, var(--wood) 45%, var(--wood-deep) 100%);
+  background: var(--wood);
 }
 
 /* Header */
@@ -82,7 +63,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px 6px;
+  padding: 6px 12px 4px;
 }
 
 .brand {
@@ -95,14 +76,14 @@ html, body {
 .brand h1 {
   margin: 0;
   font-family: Georgia, "Noto Serif KR", serif;
-  font-size: 18px;
+  font-size: 16.5px;
   font-weight: 700;
   color: var(--on-wood);
   white-space: nowrap;
 }
 
 .brand .song-mini {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--on-wood-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -115,13 +96,13 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 240, 214, 0.18);
-  background: rgba(255, 240, 214, 0.08);
-  color: var(--on-wood);
-  font-size: 12.5px;
+  min-height: 31px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid #D9DEE7;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -129,7 +110,7 @@ html, body {
 .icon-btn.primary {
   background: var(--brass);
   border-color: var(--brass-bright);
-  color: #1C130C;
+  color: #FFFFFF;
 }
 
 /* Virtual vs Real Piano Switch */
@@ -137,17 +118,17 @@ html, body {
   flex: 0 0 auto;
   display: flex;
   gap: 6px;
-  padding: 0 14px 8px;
+  padding: 0 12px 5px;
 }
 
 .pm-btn {
   flex: 1 1 0;
-  min-height: 38px;
+  min-height: 32px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 240, 214, 0.18);
-  background: rgba(0, 0, 0, 0.28);
-  color: var(--on-wood-soft);
-  font-size: 13px;
+  border: 1px solid #D9DEE7;
+  background: #FFFFFF;
+  color: var(--ink-soft);
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -156,7 +137,7 @@ html, body {
 .pm-btn.active {
   background: var(--brass);
   border-color: var(--brass-bright);
-  color: #1C130C;
+  color: #FFFFFF;
 }
 
 /* Tabs */
@@ -164,25 +145,25 @@ html, body {
   flex: 0 0 auto;
   display: flex;
   gap: 6px;
-  padding: 0 14px 8px;
+  padding: 0 12px 5px;
 }
 
 .mode-tab {
   flex: 1 1 0;
-  min-height: 38px;
-  border: 1px solid rgba(255, 240, 214, 0.14);
-  border-radius: 9px;
-  background: rgba(0, 0, 0, 0.2);
-  color: var(--on-wood-soft);
-  font-size: 13px;
+  min-height: 32px;
+  border: 1px solid #D9DEE7;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: var(--ink-soft);
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .mode-tab.active {
-  background: rgba(200, 155, 75, 0.22);
+  background: rgba(37, 99, 235, 0.1);
   border-color: var(--brass);
-  color: var(--on-wood);
+  color: var(--brass);
 }
 
 /* Stage */
@@ -191,7 +172,7 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 10px 8px;
+  padding: 0 8px 4px;
   overflow: hidden;
 }
 
@@ -205,9 +186,9 @@ html, body {
   flex-direction: column;
   background: var(--paper);
   color: var(--ink);
-  border-radius: 12px 12px 4px 4px;
+  border-radius: 12px;
   border: 1px solid var(--paper-edge);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
   overflow: hidden;
 }
 
@@ -217,7 +198,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 14px 6px;
+  padding: 6px 10px 5px;
   border-bottom: 1px solid rgba(107, 93, 77, 0.18);
 }
 
@@ -226,24 +207,24 @@ html, body {
 .sheet-title {
   margin: 0;
   font-family: Georgia, "Noto Serif KR", serif;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.sheet-meta { font-size: 11px; color: var(--ink-soft); margin-top: 1px; }
-.sheet-memo { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 2px; }
+.sheet-meta { font-size: 10.5px; color: var(--ink-soft); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-memo { display: none; }
 
 .sheet-badge {
   flex: 0 0 auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   background: rgba(184, 134, 46, 0.14);
   border: 1px solid rgba(184, 134, 46, 0.45);
-  padding: 4px 8px;
+  padding: 3px 7px;
   border-radius: 6px;
 }
 
@@ -251,7 +232,7 @@ html, body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 8px 14px;
+  padding: 6px 6px 12px;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -266,21 +247,21 @@ html, body {
   display: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 14px;
-  background: rgba(200, 155, 75, 0.2);
-  border-top: 1px solid rgba(184, 134, 46, 0.35);
-  font-size: 12px;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(37, 99, 235, 0.08);
+  border-top: 1px solid rgba(37, 99, 235, 0.2);
+  font-size: 11px;
   font-weight: 600;
 }
 .practice-banner.active { display: flex; }
 .practice-target {
   font-family: ui-monospace, monospace;
-  font-size: 13px;
-  padding: 2px 8px;
+  font-size: 12px;
+  padding: 1px 7px;
   border-radius: 5px;
-  background: var(--wood);
-  color: var(--brass-bright);
+  background: var(--brass);
+  color: #FFFFFF;
 }
 
 /* Controls */
@@ -288,26 +269,26 @@ html, body {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 6px 4px;
+  gap: 5px;
+  padding: 5px 2px 2px;
   overflow-x: auto;
 }
 
 .ctrl-btn {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 11px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 240, 214, 0.16);
-  background: rgba(255, 240, 214, 0.08);
-  color: var(--on-wood);
-  font-size: 12.5px;
+  min-height: 33px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid #D9DEE7;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.ctrl-btn.on { background: var(--brass); border-color: var(--brass-bright); color: #1C130C; }
+.ctrl-btn.on { background: var(--brass); border-color: var(--brass-bright); color: #FFFFFF; }
 
 .bpm-ctrl {
   flex: 1 0 auto;
@@ -317,8 +298,8 @@ html, body {
   padding: 0 8px;
   height: 38px;
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 240, 214, 0.12);
+  background: #FFFFFF;
+  border: 1px solid #D9DEE7;
 }
 
 .bpm-ctrl span {
@@ -507,15 +488,15 @@ body.tab-compose .main-stage {
   justify-content: space-between;
   padding: 4px 12px;
   background: var(--felt);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid #DCE1E9;
   min-height: 28px;
 }
 
 .octave-group { display: flex; align-items: center; gap: 4px; }
-.oct-btn { min-width: 32px; height: 22px; border-radius: 5px; border: 1px solid rgba(255, 240, 214, 0.25); background: rgba(0, 0, 0, 0.25); color: #FBF4E8; font-size: 12px; font-weight: 700; cursor: pointer; }
-.range-label { font-family: ui-monospace, monospace; font-size: 11px; color: #F9E9C6; font-weight: 600; }
+.oct-btn { min-width: 32px; height: 22px; border-radius: 5px; border: 1px solid #CBD5E1; background: #FFFFFF; color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
+.range-label { font-family: ui-monospace, monospace; font-size: 11px; color: var(--ink-soft); font-weight: 600; }
 
-.piano-wrap { position: relative; width: 100%; height: 152px; background: #14100E; touch-action: none; }
+.piano-wrap { position: relative; width: 100%; height: 134px; background: #E9ECF1; touch-action: none; }
 .white-keys { display: flex; width: 100%; height: 100%; gap: 2px; padding: 0 2px 3px; }
 .w-key {
   flex: 1 1 0; height: 100%;
@@ -525,7 +506,7 @@ body.tab-compose .main-stage {
   cursor: pointer; color: #5A4D3F; font-size: 11px; font-weight: 700;
 }
 .w-key.pressed { background: linear-gradient(180deg, #EAD9B4 0%, #F7E8C3 100%); transform: translateY(2px); }
-.w-key.target { background: linear-gradient(180deg, #FFE4A3 0%, #FFF2CF 100%); box-shadow: inset 0 0 0 2px var(--brass); }
+.w-key.target { background: linear-gradient(180deg, #DBEAFE 0%, #EFF6FF 100%); box-shadow: inset 0 0 0 2px var(--brass); }
 .w-key.wrong { background: linear-gradient(180deg, #F7C7C7 0%, #FDE3E3 100%); }
 .w-key .k-sub { font-family: ui-monospace, monospace; font-size: 9px; opacity: 0.7; }
 
@@ -537,17 +518,17 @@ body.tab-compose .main-stage {
   color: rgba(255, 244, 224, 0.6); font-size: 9px; font-weight: 600;
 }
 .b-key.pressed { background: linear-gradient(180deg, #4A3720 0%, #2B1F11 100%); transform: translateY(2px); }
-.b-key.target { background: linear-gradient(180deg, #C89B4B 0%, #7E5B1E 100%); color: #140E08; }
+.b-key.target { background: linear-gradient(180deg, #3B82F6 0%, #1D4ED8 100%); color: #FFFFFF; }
 .b-key.wrong { background: #8B2B2B; }
 
-/* Real Piano Mic Dock */
+/* Real Piano Mic Dock (ultra-compact so sheet music gets max height) */
 .mic-dock {
   display: none;
-  padding: 12px 14px calc(12px + var(--safe-b));
+  padding: 7px 10px calc(7px + var(--safe-b));
   background: var(--wood-deep);
-  border-top: 3px solid var(--brass);
+  border-top: 2px solid var(--brass);
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .mic-dock.active { display: flex; }
@@ -556,49 +537,52 @@ body.tab-compose .main-stage {
 .mic-cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .mic-stat {
-  background: rgba(255, 240, 214, 0.08);
-  border: 1px solid rgba(255, 240, 214, 0.14);
-  border-radius: 10px;
-  padding: 9px 12px;
-  text-align: center;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  background: #F4F6FA;
+  border: 1px solid #E2E6ED;
+  border-radius: 8px;
+  padding: 5px 8px;
 }
 
 .mic-stat.match {
-  background: rgba(45, 111, 78, 0.34);
-  border-color: #4CB681;
+  background: #E8F7EE;
+  border-color: #22C55E;
 }
 
 .mic-stat.miss {
-  background: rgba(179, 58, 58, 0.28);
-  border-color: #DF6B6B;
+  background: #FDECEC;
+  border-color: #EF4444;
 }
 
-.mic-stat-label { font-size: 11px; color: var(--on-wood-soft); }
-.mic-stat-val { font-family: Georgia, serif; font-size: 21px; font-weight: 700; color: var(--on-wood); margin-top: 2px; }
-.mic-stat-sub { font-family: ui-monospace, monospace; font-size: 11px; color: var(--brass-bright); margin-top: 1px; }
+.mic-stat-label { font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
+.mic-stat-val { font-family: Georgia, serif; font-size: 16px; font-weight: 700; color: var(--ink); margin-top: 0; white-space: nowrap; }
+.mic-stat-sub { font-family: ui-monospace, monospace; font-size: 9.5px; color: var(--accent); margin-top: 0; white-space: nowrap; }
 
 .mic-meter-wrap {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .mic-meter {
   flex: 1 1 auto;
-  height: 8px;
+  height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: #E2E6ED;
   overflow: hidden;
 }
 
 .mic-meter-fill {
   width: 0%;
   height: 100%;
-  background: linear-gradient(90deg, var(--brass) 0%, #57C48B 100%);
+  background: linear-gradient(90deg, var(--brass) 0%, #22C55E 100%);
   transition: width 0.06s linear;
 }
 
@@ -610,29 +594,33 @@ body.tab-compose .main-stage {
 
 .mic-toggle-btn {
   flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 10px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
   border: 1px solid var(--brass-bright);
   background: var(--brass);
-  color: #1C130C;
-  font-size: 14px;
+  color: #FFFFFF;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .mic-toggle-btn.listening {
-  background: var(--felt);
-  border-color: #D46A6A;
+  background: #DC2626;
+  border-color: #B91C1C;
   color: #FFFFFF;
 }
 
 .mic-feedback {
   flex: 1 1 auto;
-  font-size: 12.5px;
+  min-width: 0;
+  font-size: 11.5px;
   color: var(--on-wood);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Toast & Modal */
@@ -641,8 +629,8 @@ body.tab-compose .main-stage {
   left: 50%;
   top: calc(var(--safe-t) + 56px);
   transform: translateX(-50%) translateY(-10px);
-  background: #1C130C;
-  color: #F7EFE2;
+  background: #18181B;
+  color: #FFFFFF;
   border: 1px solid var(--brass);
   padding: 9px 16px;
   border-radius: 999px;
@@ -1122,7 +1110,7 @@ body.tab-compose .main-stage {
         const x = padX + clefW + (j + 0.5) * stepW + (r === 0 ? (printable ? 10 : 6) : 0);
         const isHi = !printable && idx === highlightIdx;
         const fillCol = isHi ? hi : ink;
-        if (isHi) svg += `<rect id="activeNoteRect" data-row="${r}" x="${x - stepW*0.42}" y="${staffTop - S*1.6}" width="${stepW*0.84}" height="${S*7.6}" rx="6" fill="rgba(200,155,75,0.24)"/>`;
+        if (isHi) svg += `<rect id="activeNoteRect" data-row="${r}" x="${x - stepW*0.42}" y="${staffTop - S*1.6}" width="${stepW*0.84}" height="${S*7.6}" rx="6" fill="rgba(37,99,235,0.16)"/>`;
         if (n.rest) {
           svg += `<text x="${x}" y="${staffTop + S*2.55}" text-anchor="middle" font-family="Georgia,serif" font-size="${printable?24:16}" fill="${fillCol}">𝄽</text>`;
         } else {
